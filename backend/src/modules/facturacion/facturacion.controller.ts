@@ -7,6 +7,7 @@ import {
   cerrarFacturaSchema,
   configuracionFacturaSchema,
   crearFacturaSchema,
+  editarFacturaSchema,
   facturaSchema,
   idFactura,
   listadoFacturasSchema,
@@ -18,6 +19,7 @@ import {
   cerrarFactura,
   crearFactura,
   deshacerFactura,
+  editarFactura,
   getConfiguracionFacturacion,
   getFactura,
   guardarBorradorFactura,
@@ -126,6 +128,13 @@ export const deshacerFacturaController = asyncHandler(async (req, res) => {
   const id = BigInt(idFactura.parse(req.params.id));
   const { version } = versionFacturaSchema.parse(req.body);
   const result = await deshacerFactura(ownerFor(req), id, version, auditContextFromRequest(req));
+  res.json(serializeResponse(result));
+});
+
+export const editarFacturaController = asyncHandler(async (req, res) => {
+  const id = BigInt(idFactura.parse(req.params.id));
+  const input = editarFacturaSchema.parse(req.body);
+  const result = await editarFactura(ownerFor(req), id, input, accessFor(req), auditContextFromRequest(req));
   res.json(serializeResponse(result));
 });
 

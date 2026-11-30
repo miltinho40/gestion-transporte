@@ -282,7 +282,8 @@ export class MobileViajesPageComponent implements OnDestroy {
   }
 
   utilidad(row: ViajeRow) {
-    return numberValue(row.precio_real_flete) - numberValue(row.costo_real_gastos);
+    return row.utilidad != null ? numberValue(row.utilidad)
+      : numberValue(row.precio_real_flete) - numberValue(row.costo_real_gastos);
   }
 
   clienteFilterLabel(cliente: ClienteOption) {

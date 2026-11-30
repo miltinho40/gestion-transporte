@@ -1,4 +1,5 @@
 import { rutaDeTarifa, destinoTarifaWhere } from '../tarifas-ruta/ruta-tarifa.js';
+import { calcularUtilidadProveedor } from '../viajes-proveedor/viajes-proveedor.calculo.js';
 import { EstadoMantenimiento, EstadoViaje, Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
@@ -1307,7 +1308,7 @@ const buildViajeProveedorDraftFromQuery = async (query: Record<string, string>) 
   const precioPagar = valorFacturar
     .minus(valorFacturar.times(porcentajeProveedor).div(100))
     .toDecimalPlaces(2);
-  const utilidad = valorFacturar.minus(precioPagar).minus(toMoney(query['viaticos'])).toDecimalPlaces(2);
+  const utilidad = calcularUtilidadProveedor(valorFacturar, precioPagar);
   const missing = [
     !query['cliente_id'] ? 'cliente' : '',
     !query['proveedor_id'] ? 'proveedor' : '',

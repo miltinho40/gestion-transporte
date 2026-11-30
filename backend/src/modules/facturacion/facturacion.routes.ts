@@ -6,6 +6,7 @@ import {
   cerrarFacturaController,
   crearFacturaController,
   deshacerFacturaController,
+  editarFacturaController,
   getConfiguracionFacturacionController,
   getFacturaController,
   guardarBorradorFacturaController,
@@ -45,4 +46,5 @@ facturacionRouter.post('/borradores', write, guardarBorradorFacturaController);
 facturacionRouter.put('/:id/borrador', write, guardarBorradorFacturaController);
 facturacionRouter.post('/:id/cerrar', write, cerrarFacturaController);
 facturacionRouter.post('/:id/deshacer', write, deshacerFacturaController);
+facturacionRouter.put('/:id', write, editarFacturaController);
 facturacionRouter.post('/:id/abonos', write, registrarAbonoFacturaController);

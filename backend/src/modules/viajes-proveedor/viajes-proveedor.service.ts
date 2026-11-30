@@ -1,4 +1,5 @@
 import { rutaDeTarifa } from '../tarifas-ruta/ruta-tarifa.js';
+import { calcularUtilidadProveedor } from './viajes-proveedor.calculo.js';
 import { resolveDestinatarioViaje } from '../facturacion/destinatario.js';
 import { assertViajeSinFactura } from '../facturacion/facturacion.guard.js';
 import { EstadoViaje, Prisma } from '@prisma/client';
@@ -132,15 +133,7 @@ const toMoney = (value: number | string | Prisma.Decimal) => {
   return new Prisma.Decimal(value).toDecimalPlaces(2);
 };
 
-const calculateUtilidad = (
-  valorAFacturar: number | string | Prisma.Decimal,
-  precioPagarProveedor: number | string | Prisma.Decimal,
-  viaticos: number | string | Prisma.Decimal
-) =>
-  toMoney(valorAFacturar)
-    .minus(toMoney(precioPagarProveedor))
-    .minus(toMoney(viaticos))
-    .toDecimalPlaces(2);
+const calculateUtilidad = calcularUtilidadProveedor;
 
 const calculateValorAFacturar = (
   precioViaje: number | string | Prisma.Decimal,
@@ -711,7 +704,7 @@ export const createViajeProveedor = async (
       valor_a_facturar: valorAFacturar,
       precio_pagar_proveedor: precioPagarProveedor,
       viaticos,
-      utilidad: calculateUtilidad(valorAFacturar, precioPagarProveedor, viaticos),
+      utilidad: calculateUtilidad(valorAFacturar, precioPagarProveedor),
       cobrado,
       fecha_cobro: resolveFechaOperacion(cobrado, input.fecha_cobro),
       soporte_cobro: cobroSupport.soporte,
@@ -854,7 +847,7 @@ export const updateViajeProveedor = async (
       valor_a_facturar: valorAFacturar,
       precio_pagar_proveedor: precioPagarProveedor,
       viaticos,
-      utilidad: calculateUtilidad(valorAFacturar, precioPagarProveedor, viaticos),
+      utilidad: calculateUtilidad(valorAFacturar, precioPagarProveedor),
       cobrado: Object.hasOwn(input, 'cobrado') ? cobrado : undefined,
       fecha_cobro:
         Object.hasOwn(input, 'cobrado') || Object.hasOwn(input, 'fecha_cobro')

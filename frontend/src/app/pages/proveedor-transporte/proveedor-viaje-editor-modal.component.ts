@@ -206,8 +206,7 @@ export class ProveedorViajeEditorModalComponent implements OnInit, OnChanges {
   utilidadFormulario() {
     return (
       this.number(this.form.controls.valor_a_facturar.value) -
-      this.number(this.form.controls.precio_pagar_proveedor.value) -
-      this.number(this.form.controls.viaticos.value)
+      this.number(this.form.controls.precio_pagar_proveedor.value)
     );
   }
 

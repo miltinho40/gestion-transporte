@@ -13,13 +13,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LucidePlus, LucidePencil } from '@lucide/angular';
 import Swal from 'sweetalert2';
 import { AutoDismissAlertDirective } from '../../shared/auto-dismiss-alert.directive';
+import { TripReturnBadgeComponent } from '../../shared/trip-return-badge.component';
 import { FacturacionApiService } from './facturacion-api.service';
 import type { Invoice } from './facturacion.models';
 import { invoiceGroups, key, modalidadName, money, today, week } from './facturacion.view-helpers';
 
 @Component({
   selector: 'app-facturacion-detail-modal',
-  imports: [FormsModule, LucidePlus, LucidePencil, AutoDismissAlertDirective],
+  imports: [FormsModule, LucidePlus, LucidePencil, AutoDismissAlertDirective, TripReturnBadgeComponent],
   templateUrl: './facturacion-detail-modal.component.html',
   styleUrl: './facturacion-detail-modal.component.scss'
 })

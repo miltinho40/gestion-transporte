@@ -79,4 +79,12 @@ describe('FacturacionApiService', () => {
     expect(request.request.body).toEqual(payment);
     request.flush({});
   });
+  it('editar factura cerrada envía versión y montos confirmados sin reabrirla', () => {
+    const amounts = { neto_confirmado: 940, total_facturar_confirmado: 1000 };
+    api.updateInvoice('9', { ...payload, numero: 'FAC-9' }, 4, amounts).subscribe();
+    const request = http.expectOne((req) => req.url.endsWith('/facturacion/9'));
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ ...payload, numero: 'FAC-9', version: 4, ...amounts });
+    request.flush({});
+  });
 });

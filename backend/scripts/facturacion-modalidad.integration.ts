@@ -86,7 +86,7 @@ try {
   assert.equal(Number((await request(`/facturacion/${draft.data.id}`)).data.comision_empresa),8);
   if (provider) {
     const v = await prisma.viajeProveedor.findUniqueOrThrow({ where: { id: nextId } });
-    assert.equal(Number(v.utilidad), 290.8);
+    assert.equal(Number(v.utilidad), 310.8);
     assert.equal(v.pagado_proveedor, provider.pagado_proveedor);
   }
   const foreign = await prisma.cliente.findFirst({ where: { propietario_id: { not: source.propietario_id } } });

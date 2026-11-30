@@ -3,11 +3,14 @@ import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { recordAuditEvent, type AuditContext } from '../../utils/audit.js';
 import { rutaDeTarifa } from '../tarifas-ruta/ruta-tarifa.js';
+import { calcularUtilidadProveedor } from '../viajes-proveedor/viajes-proveedor.calculo.js';
+import { assertFacturaEditable } from './facturacion.edicion.js';
 import { calcularFacturacion } from './facturacion.calculo.js';
 import {
   facturaSchema,
   type FacturaInput,
   type CrearFacturaInput,
+  type EditarFacturaInput,
   type ConfiguracionFacturaInput,
   type CerrarFacturaInput,
   type ListadoFacturasInput,
@@ -99,6 +102,31 @@ const prepare = async (
     total_ir: sum(detalles.map((d) => d.ir_empresa)),
     neto: sum(detalles.map((d) => d.neto))
   };
+};
+
+const applyInvoiceAmounts = async (
+  tx: Prisma.TransactionClient,
+  detalles: Awaited<ReturnType<typeof prepare>>['detalles']
+) => {
+  for (const detalle of detalles) {
+    if (detalle.viaje_id) {
+      await tx.viaje.update({
+        where: { id: detalle.viaje_id },
+        data: { precio_real_flete: detalle.a_facturar }
+      });
+    } else if (detalle.viaje_proveedor_id) {
+      const viaje = await tx.viajeProveedor.findUniqueOrThrow({
+        where: { id: detalle.viaje_proveedor_id }
+      });
+      await tx.viajeProveedor.update({
+        where: { id: viaje.id },
+        data: {
+          valor_a_facturar: detalle.a_facturar,
+          utilidad: calcularUtilidadProveedor(detalle.neto, viaje.precio_pagar_proveedor)
+        }
+      });
+    }
+  }
 };
 
 export const getConfiguracionFacturacion = async (owner: bigint) => {
@@ -227,6 +255,7 @@ export const listViajesFacturacion = async (
       fecha: v.fecha_salida,
       placa: v.placa,
       guias: v.numeros_guia_remision,
+      retorno: 'retorno' in v ? v.retorno : false,
       ruta: `${rutaDeTarifa(v.tarifa_ruta).origen} - ${rutaDeTarifa(v.tarifa_ruta).destino}`,
       precio: v.precio,
       destino: rutaDeTarifa(v.tarifa_ruta).destino,
@@ -265,18 +294,19 @@ export const previsualizarFactura = async (
   draftId?: bigint
 ) => {
   const preview = await prisma.$transaction(async (tx) => {
-    if (
-      draftId &&
-      !(await tx.facturaTransporte.findFirst({
-        where: {
-          id: draftId,
-          propietario_id: owner,
-          destinatario_id: BigInt(data.destinatario_id),
-          estado: 'PREPARACION'
-        }
-      }))
-    )
-      throw new AppError('Factura en preparación no disponible', 409);
+    if (draftId) {
+      const current = await tx.facturaTransporte.findFirst({
+        where: { id: draftId, propietario_id: owner },
+        include
+      });
+      if (!current) throw new AppError('Factura no disponible', 409);
+      if (current.estado === 'FACTURADA') assertFacturaEditable(current);
+      else if (
+        current.estado !== 'PREPARACION' ||
+        current.destinatario_id !== BigInt(data.destinatario_id)
+      )
+        throw new AppError('Factura en preparación no disponible', 409);
+    }
     return prepare(tx, owner, data, access, draftId);
   });
   return preview;
@@ -323,25 +353,7 @@ export const crearFactura = async (
         },
         include
       });
-      for (const detalle of detalles) {
-        if (detalle.viaje_id) {
-          await tx.viaje.update({
-            where: { id: detalle.viaje_id },
-            data: { precio_real_flete: detalle.a_facturar }
-          });
-        } else if (detalle.viaje_proveedor_id) {
-          const viaje = await tx.viajeProveedor.findUniqueOrThrow({
-            where: { id: detalle.viaje_proveedor_id }
-          });
-          await tx.viajeProveedor.update({
-            where: { id: viaje.id },
-            data: {
-              valor_a_facturar: detalle.a_facturar,
-              utilidad: detalle.neto.minus(viaje.precio_pagar_proveedor).minus(viaje.viaticos)
-            }
-          });
-        }
-      }
+      await applyInvoiceAmounts(tx, detalles);
       return factura;
     },
     { timeout: 20000 }
@@ -429,6 +441,7 @@ export const getFactura = async (owner: bigint, id: bigint) => {
       proveedor_id: 'proveedor' in v ? v.proveedor.id : null,
       proveedor: 'proveedor' in v ? v.proveedor.nombre : null,
       guias: v.numeros_guia_remision,
+      retorno: 'retorno' in v ? v.retorno : false,
       precio: 'precio_flete' in v ? v.precio_flete : v.precio_viaje,
       comision_cliente: d.comision_cliente,
       ir_cliente: d.ir_cliente,
@@ -563,25 +576,7 @@ export const cerrarFactura = async (
         },
         include
       });
-      for (const d of detalles) {
-        if (d.viaje_id)
-          await tx.viaje.update({
-            where: { id: d.viaje_id },
-            data: { precio_real_flete: d.a_facturar }
-          });
-        else if (d.viaje_proveedor_id) {
-          const v = await tx.viajeProveedor.findUniqueOrThrow({
-            where: { id: d.viaje_proveedor_id }
-          });
-          await tx.viajeProveedor.update({
-            where: { id: v.id },
-            data: {
-              valor_a_facturar: d.a_facturar,
-              utilidad: d.neto.minus(v.precio_pagar_proveedor).minus(v.viaticos)
-            }
-          });
-        }
-      }
+      await applyInvoiceAmounts(tx, detalles);
       return invoice;
     },
     { timeout: 20000 }
@@ -591,6 +586,89 @@ export const cerrarFactura = async (
     entidad: 'facturacion',
     entidadId: id,
     accion: 'cerrar',
+    despues: saved
+  });
+  return saved;
+};
+
+export const editarFactura = async (
+  owner: bigint,
+  id: bigint,
+  data: EditarFacturaInput,
+  access: FacturacionAccess,
+  audit?: AuditContext
+) => {
+  const { antes, saved } = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(${owner})::text`;
+    const current = await tx.facturaTransporte.findFirst({
+      where: { id, propietario_id: owner },
+      include
+    });
+    if (!current) throw new AppError('Factura no encontrada', 404);
+    assertFacturaEditable(current);
+    if (current.version !== data.version)
+      throw new AppError('La factura cambió. Vuelve a abrirla antes de editar.', 409);
+    const ownIds = current.detalles.flatMap((d) => (d.viaje_id ? [d.viaje_id] : []));
+    const externalIds = current.detalles.flatMap((d) =>
+      d.viaje_proveedor_id ? [d.viaje_proveedor_id] : []
+    );
+    const paidOwn = await tx.viaje.count({
+      where: { propietario_id: owner, id: { in: ownIds }, cobrado: true }
+    });
+    const paidExternal = await tx.viajeProveedor.count({
+      where: { propietario_id: owner, id: { in: externalIds }, cobrado: true }
+    });
+    if (paidOwn || paidExternal)
+      throw new AppError('La factura contiene viajes ya cobrados y no se puede editar.', 409);
+    const prepared = await prepare(tx, owner, data, access, id);
+    if (
+      prepared.neto.lte(0) ||
+      !prepared.neto.eq(data.neto_confirmado) ||
+      !prepared.total_facturar.eq(data.total_facturar_confirmado)
+    )
+      throw new AppError('Los valores cambiaron. Revisa los importes antes de guardar.', 409);
+    if (
+      await tx.facturaTransporte.findFirst({
+        where: { propietario_id: owner, numero: data.numero, id: { not: id } }
+      })
+    )
+      throw new AppError('Ya existe otra factura con ese número', 409);
+    const { detalles, ...totals } = prepared;
+    await tx.detalleFacturaTransporte.deleteMany({ where: { factura_id: id } });
+    const saved = await tx.facturaTransporte.update({
+      where: { id },
+      data: {
+        destinatario_id: BigInt(data.destinatario_id),
+        numero: data.numero,
+        fecha: new Date(data.fecha),
+        comision_empresa: data.comision_empresa,
+        ir_empresa: data.ir_empresa,
+        modalidad_comision: data.modalidad_comision,
+        ...totals,
+        version: { increment: 1 },
+        detalles: { create: detalles }
+      },
+      include
+    });
+    await applyInvoiceAmounts(tx, detalles);
+    const removedIds = externalIds.filter((oldId) =>
+      !detalles.some((d) => d.viaje_proveedor_id === oldId)
+    );
+    for (const removedId of removedIds) {
+      const v = await tx.viajeProveedor.findUniqueOrThrow({ where: { id: removedId } });
+      await tx.viajeProveedor.update({
+        where: { id: removedId },
+        data: { utilidad: calcularUtilidadProveedor(v.valor_a_facturar, v.precio_pagar_proveedor) }
+      });
+    }
+    return { antes: current, saved };
+  }, { timeout: 20000 });
+  await recordAuditEvent({
+    ...audit,
+    entidad: 'facturacion',
+    entidadId: id,
+    accion: 'editar_cerrada',
+    antes,
     despues: saved
   });
   return saved;

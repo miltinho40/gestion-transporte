@@ -53,6 +53,9 @@ export class FacturacionApiService {
   undoInvoice(id: string, version: number) {
     return this.api.post<{ viajes_liberados: number }>(`/facturacion/${id}/deshacer`, { version });
   }
+  updateInvoice(id: string, payload: BillingPayload, version: number, amounts: ConfirmedAmounts) {
+    return this.api.put<Invoice>(`/facturacion/${id}`, { ...payload, version, ...amounts });
+  }
   payment(id: string, input: PaymentInput) {
     return this.api.post<unknown>(`/facturacion/${id}/abonos`, input);
   }

@@ -35,6 +35,7 @@ interface ListViajesFilters {
 }
 
 const includeRelations = {
+  detalle_factura: { select: { neto: true, factura: { select: { estado: true } } } },
   cliente: true,
   vehiculo: {
     include: {

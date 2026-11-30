@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { ProveedorViajeEditorModalComponent } from './proveedor-viaje-editor-modal.component';
+import { ProveedorViajeDetailPanelComponent } from './proveedor-viaje-detail-panel.component';
 import { ProveedorTransporteApiService } from './proveedor-transporte-api.service';
 import { providerTripFixture } from './proveedor-transporte.testing';
 import { todayInputDate, tomorrowInputDate } from './proveedor-transporte.helpers';
@@ -52,6 +53,17 @@ describe('Proveedor: editor aislado', () => {
   it('no guarda un formulario incompleto', () => {
     editor({ mode: 'create' }).componentInstance.save();
     expect(api.save).not.toHaveBeenCalled();
+  });
+  it('el total a pagar al proveedor ya incluye los viáticos', () => {
+    const component = editor({ mode: 'edit', row }).componentInstance;
+    component.form.patchValue({ valor_a_facturar: 250, precio_pagar_proveedor: 150, viaticos: 50 });
+    expect(component.utilidadFormulario()).toBe(100);
+  });
+  it('el detalle conserva la utilidad de API sin descontar viáticos otra vez', () => {
+    const fixture = TestBed.createComponent(ProveedorViajeDetailPanelComponent);
+    fixture.componentRef.setInput('viaje', { ...row, utilidad: 70 });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.utilidadIntermediario()).toBe(70);
   });
 
   it('conserva el contrato de guardado sin estado, cobro o valor de facturación', () => {

@@ -15,7 +15,7 @@
     >
       <div class="modal-content">
         <div class="modal-header">
-          <h2 id="billing-modal-title" class="modal-title h5">Facturar viajes</h2>
+          <h2 id="billing-modal-title" class="modal-title h5">{{ editingClosed() ? 'Editar factura' : 'Facturar viajes' }}</h2>
           <button
             type="button"
             class="btn-close"
@@ -58,10 +58,15 @@
             <app-facturar-a-field
               inputId="billing-recipient"
               [value]="recipient"
-              [disabled]="busy() || !!draftId"
+              [disabled]="busy() || (!!draftId && !editingClosed())"
               (selected)="recipient = $event; chooseRecipient()"
             />
             <div>
+              @if (editingClosed()) {
+                <label for="billing-number" class="form-label">Número de factura</label>
+                <input id="billing-number" class="form-control" maxlength="80" [(ngModel)]="number"
+                  (ngModelChange)="resetPreview()" [disabled]="busy()" />
+              } @else {
               <label for="billing-existing" class="form-label">Factura</label
               ><select
                 id="billing-existing"
@@ -75,6 +80,7 @@
                   <option [value]="f.id">{{ f.numero || 'Borrador #' + f.id }}</option>
                 }
               </select>
+              }
             </div>
             <div>
               <label for="billing-date" class="form-label">Fecha</label
@@ -233,7 +239,7 @@
                       <td>{{ week(row.trip.fecha) }}</td>
                       <td class="text-nowrap">{{ row.trip.fecha.slice(0, 10) }}</td>
                       <td>{{ row.trip.cliente }}</td>
-                      <td>{{ row.trip.ruta }}</td>
+                      <td>{{ row.trip.ruta }} @if (row.trip.retorno) { <app-trip-return-badge /> }</td>
                       <td class="billing-guide" [title]="guides(row.trip)">
                         {{ shortGuides(row.trip) }}
                       </td>
@@ -309,8 +315,9 @@
             [disabled]="busy() || calculating() || !preview()"
             (click)="saveBilling(false)"
           >
-            <svg lucideSave size="16"></svg> Guardar en preparación
+            <svg lucideSave size="16"></svg> {{ editingClosed() ? 'Guardar cambios' : 'Guardar en preparación' }}
           </button>
+          @if (!editingClosed()) {
           <button
             type="button"
             class="btn btn-primary"
@@ -319,6 +326,7 @@
           >
             Cerrar factura
           </button>
+          }
         </div>
       </div>
     </div>

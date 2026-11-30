@@ -64,11 +64,7 @@ export class ProveedorViajeDetailPanelComponent {
     const viaje = this.viaje();
     if (!viaje) return 0;
 
-    return (
-      this.number(viaje.valor_a_facturar) -
-      this.number(viaje.precio_pagar_proveedor) -
-      this.number(viaje.viaticos)
-    );
+    return this.number(viaje.utilidad);
   });
 
   @HostListener('document:keydown.escape')

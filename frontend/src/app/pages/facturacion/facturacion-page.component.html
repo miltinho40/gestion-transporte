@@ -177,6 +177,11 @@
                   <svg lucideEye size="16"></svg>
                 </button>
                 @if (canWrite()) {
+                  <button type="button" class="btn btn-outline-primary btn-sm"
+                    aria-label="Editar factura" title="Editar factura"
+                    [disabled]="busy() || !!undoBlockedReason(f)" (click)="openBilling(f)">
+                    <svg lucidePencil size="16"></svg>
+                  </button>
                   <button
                     type="button"
                     class="btn btn-outline-danger btn-sm"

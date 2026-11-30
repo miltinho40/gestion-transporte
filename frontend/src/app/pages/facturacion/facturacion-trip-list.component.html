@@ -116,7 +116,7 @@
           <td>{{ t.tipo === 'propio' ? 'Propio' : 'Proveedor' }}</td>
           <td class="text-nowrap">{{ t.placa || '—' }}</td>
           <td>{{ t.cliente }}</td>
-          <td>{{ t.ruta }}</td>
+          <td>{{ t.ruta }} @if (t.retorno) { <app-trip-return-badge /> }</td>
           <td class="billing-guide" [title]="guides(t)">{{ shortGuides(t, 15) }}</td>
           <td class="text-nowrap">$ {{ money(t.precio) }}</td>
           <td>

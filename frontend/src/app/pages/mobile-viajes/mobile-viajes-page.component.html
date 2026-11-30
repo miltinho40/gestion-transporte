@@ -64,6 +64,14 @@
             <span>Precio viaje</span>
             <strong>$ {{ money(row.precio_flete) }}</strong>
           </div>
+          <div>
+            <span>Viáticos</span>
+            <strong>$ {{ money(row.viaticos) }}</strong>
+          </div>
+          <div>
+            <span>Utilidad</span>
+            <strong>$ {{ money(utilidad(row)) }}</strong>
+          </div>
         </div>
 
         @if (guiasLabel(row)) {

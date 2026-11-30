@@ -912,6 +912,25 @@ body {
     minmax(165px, calc(var(--reports-filter-flex-space) * 0.2894736842)) 130px;
 }
 
+.reports-row-retorno > td:first-child {
+  box-shadow: inset 3px 0 0 #a6640a;
+}
+
+.reports-return-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 2px 5px;
+  border: 1px solid #dfbf7e;
+  border-radius: 4px;
+  background: #fff3d6;
+  color: #785006;
+  font-size: 11px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
 .reports-travel-filters-annual > * {
   min-width: 0;
 }

@@ -15,6 +15,7 @@ import { LucideSave, LucideCopy, LucideX } from '@lucide/angular';
 import Swal from 'sweetalert2';
 import { AutoDismissAlertDirective } from '../../shared/auto-dismiss-alert.directive';
 import { FacturarAFieldComponent } from '../../shared/facturar-a-field.component';
+import { TripReturnBadgeComponent } from '../../shared/trip-return-badge.component';
 import { FacturacionApiService } from './facturacion-api.service';
 import type {
   BillingPayload,
@@ -45,7 +46,8 @@ import {
     LucideCopy,
     LucideX,
     AutoDismissAlertDirective,
-    FacturarAFieldComponent
+    FacturarAFieldComponent,
+    TripReturnBadgeComponent
   ],
   templateUrl: './facturacion-preparation-modal.component.html',
   styleUrl: './facturacion-preparation-modal.component.scss'
@@ -54,6 +56,7 @@ export class FacturacionPreparationModalComponent implements OnInit {
   private readonly api = inject(FacturacionApiService);
   readonly initialSelected = input<Trip[]>([]);
   readonly initialInvoice = input<Invoice | null>(null);
+  readonly editingClosed = computed(() => this.initialInvoice()?.estado === 'FACTURADA');
   readonly clientes = input<Cliente[]>([]);
   readonly selected = signal<Trip[]>([]);
   readonly closed = output<void>();
@@ -153,7 +156,7 @@ export class FacturacionPreparationModalComponent implements OnInit {
     this.resetPreview();
     this.billingMessage.set(
       this.draftId
-        ? 'Viaje quitado. Guarda el borrador para dejarlo disponible para facturar.'
+        ? 'Viaje quitado. Guarda los cambios para dejarlo disponible para facturar.'
         : 'Viaje quitado. Sigue disponible para facturar.'
     );
   }
@@ -245,6 +248,11 @@ export class FacturacionPreparationModalComponent implements OnInit {
   }
 
   chooseRecipient() {
+    if (this.editingClosed()) {
+      this.applyRecipientDefaults();
+      this.resetPreview();
+      return;
+    }
     this.draftSequence++;
     this.draftId = '';
     this.draftVersion = 0;
@@ -264,6 +272,7 @@ export class FacturacionPreparationModalComponent implements OnInit {
   }
 
   private loadDrafts() {
+    if (this.editingClosed()) return;
     const sequence = ++this.recipientSequence;
     this.drafts.set([]);
     if (!this.recipient) return;
@@ -376,7 +385,9 @@ export class FacturacionPreparationModalComponent implements OnInit {
       .subscribe({
         next: (f) => {
           if (sequence !== this.draftSequence) return;
-          if (f.estado !== 'PREPARACION' || f.destinatario.id !== this.recipient) {
+          if (f.estado !== (this.editingClosed() ? 'FACTURADA' : 'PREPARACION') ||
+              (this.editingClosed() && (f.abonos.length > 0 || Number(f.saldo) <= 0)) ||
+              f.destinatario.id !== this.recipient) {
             this.error.set('La factura ya no está disponible para edición.');
             this.busy.set(false);
             return;
@@ -393,7 +404,7 @@ export class FacturacionPreparationModalComponent implements OnInit {
               { ...t, comision_cliente: Number(t.comision_cliente) }
             ])
           );
-          for (const t of this.selected())
+          for (const t of this.editingClosed() ? [] : this.selected())
             if (!rows.has(this.key(t))) rows.set(this.key(t), { ...t });
           this.billingRows.set([...rows.values()]);
           this.busy.set(false);
@@ -406,6 +417,40 @@ export class FacturacionPreparationModalComponent implements OnInit {
   async saveBilling(close = false) {
     const p = this.preview();
     if (!p || this.busy() || this.calculating()) return;
+    if (this.editingClosed()) {
+      if (!this.number.trim()) {
+        this.error.set('Ingresa el número de factura.');
+        return;
+      }
+      const result = await Swal.fire({
+        title: 'Guardar cambios en la factura',
+        text: `A facturar: $ ${this.money(p.total_facturar)}. Neto: $ ${this.money(p.neto)}.`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Guardar cambios',
+        cancelButtonText: 'Cancelar'
+      });
+      if (!result.isConfirmed || this.busy() || this.destroyRef.destroyed) return;
+      if (p !== this.preview() || this.calculating()) {
+        this.error.set('Los valores cambiaron. Revisa los importes antes de guardar.');
+        return;
+      }
+      this.busy.set(true);
+      this.api
+        .updateInvoice(this.draftId, this.payload(), this.draftVersion, {
+          neto_confirmado: Number(p.neto),
+          total_facturar_confirmado: Number(p.total_facturar)
+        })
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: () => this.billingSaved(true),
+          error: (e) => {
+            this.fail(e);
+            this.resetPreview();
+          }
+        });
+      return;
+    }
     if (close) {
       const result = await Swal.fire({
         title: 'Cerrar factura',

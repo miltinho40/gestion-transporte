@@ -1,4 +1,4 @@
-import { EstadoConductor, EstadoVehiculo, EstadoViaje } from '@prisma/client';
+import { EstadoConductor, EstadoVehiculo, EstadoViaje, Prisma } from '@prisma/client';
 import type { ViajeEstadoApi } from './viajes.schema.js';
 import { formatTarifaRuta, type TarifaConRuta } from '../tarifas-ruta/ruta-tarifa.js';
 
@@ -30,6 +30,9 @@ const prismaToApiEstadoConductor = {
 };
 
 type ViajeWithOptionalRelations = {
+  precio_real_flete?: Prisma.Decimal;
+  costo_real_gastos?: Prisma.Decimal | null;
+  detalle_factura?: { neto: Prisma.Decimal; factura: { estado: string } } | null;
   tarifa_ruta?: TarifaConRuta;
   estado: EstadoViaje;
   vehiculo?: { estado: EstadoVehiculo } | null;
@@ -44,6 +47,11 @@ export const formatViaje = <T extends ViajeWithOptionalRelations>(viaje: T) => {
   const { estado, ...data } = viaje;
   return {
     ...data,
+    ...(viaje.precio_real_flete !== undefined ? {
+      utilidad: (viaje.detalle_factura?.factura.estado === 'FACTURADA'
+        ? viaje.detalle_factura.neto : viaje.precio_real_flete)
+        .minus(viaje.costo_real_gastos ?? 0).toDecimalPlaces(2)
+    } : {}),
     ...(viaje.tarifa_ruta ? { tarifa_ruta: formatTarifaRuta(viaje.tarifa_ruta) } : {}),
     estado: prismaToApiEstadoViaje[estado],
     vehiculo: viaje.vehiculo

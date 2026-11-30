@@ -15,6 +15,7 @@ export interface Cliente {
   configuracion_facturacion: Config;
 }
 export interface Trip {
+  retorno?: boolean;
   id: string;
   tipo: 'propio' | 'proveedor';
   cliente_id: string;
@@ -107,6 +108,7 @@ export interface PaymentInput {
   soporte: string;
 }
 export interface TripSnapshot {
+  retorno?: boolean;
   cliente_id: string;
   cliente: { nombre: string };
   fecha_salida: string;

@@ -230,8 +230,7 @@ export class MobileProveedorViajeFormPageComponent implements OnDestroy {
   utilidadFormulario() {
     return roundMoney(
       numberValue(this.form.controls.valor_a_facturar.value) -
-        numberValue(this.form.controls.precio_pagar_proveedor.value) -
-        numberValue(this.form.controls.viaticos.value)
+        numberValue(this.form.controls.precio_pagar_proveedor.value)
     );
   }
 

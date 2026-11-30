@@ -4,6 +4,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import {
   LucideCheck,
+  LucideCornerDownLeft,
   LucideCopy,
   LucideDownload,
   LucideEye,
@@ -86,6 +87,7 @@ interface ReporteViajes {
 }
 
 interface ReporteViajeItem {
+  retorno: boolean;
   id: string;
   fecha: string;
   mes_label: string;
@@ -117,6 +119,7 @@ const weekOptions = Array.from({ length: 53 }, (_, index) => index + 1);
     FormsModule,
     ReactiveFormsModule,
     LucideCheck,
+    LucideCornerDownLeft,
     LucideCopy,
     LucideDownload,
     LucideEye,

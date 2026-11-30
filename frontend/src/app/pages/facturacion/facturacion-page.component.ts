@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, forkJoin } from 'rxjs';
-import { LucideEye, LucideSave, LucideUndo2 } from '@lucide/angular';
+import { LucideEye, LucideSave, LucideUndo2, LucidePencil } from '@lucide/angular';
 import Swal from 'sweetalert2';
 import { AuthService } from '../../core/auth.service';
 import { AutoDismissAlertDirective } from '../../shared/auto-dismiss-alert.directive';
@@ -31,6 +31,7 @@ import { key, money, selectionState } from './facturacion.view-helpers';
     LucideEye,
     LucideSave,
     LucideUndo2,
+    LucidePencil,
     AutoDismissAlertDirective,
     ViajeDetailPanelComponent,
     ProveedorViajeDetailPanelComponent,
@@ -193,6 +194,7 @@ export class FacturacionPageComponent {
                     proveedor_id: v.proveedor_id ?? null,
                     proveedor: v.proveedor?.nombre ?? null,
                     guias: v.numeros_guia_remision,
+                    retorno: v.retorno ?? false,
                     precio: v.precio_flete ?? v.precio_viaje
                   }
                 : t
@@ -401,11 +403,12 @@ export class FacturacionPageComponent {
     this.error.set(null);
   }
   billingSaved(closed: boolean) {
+    const editedClosed = this.billingInvoice()?.estado === 'FACTURADA';
     this.billingOpen.set(false);
     this.billingInvoice.set(null);
     this.selected.set([]);
     this.success.set(
-      closed ? 'Factura cerrada. Ya puedes registrar abonos.' : 'Factura guardada en preparación.'
+      editedClosed ? 'Factura actualizada.' : closed ? 'Factura cerrada. Ya puedes registrar abonos.' : 'Factura guardada en preparación.'
     );
     this.tab = 'facturas';
     this.loadInvoices();

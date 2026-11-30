@@ -141,8 +141,57 @@ try {
   assert.equal((await getClosure()).revision_cierre.requiere_revision, false);
   console.log('OK: corrección de texto no genera anomalía; mantenimiento posterior sí, ganancia 640 y regeneración consistente.');
 
+  const editBody = { ...body, numero: marker, factura_id: draft.data.id, comision_empresa: 3 };
+  const editPreview = await request('/facturacion/previsualizar', editBody);
+  expectStatus(editPreview);
+  assert.equal(Number(editPreview.data.neto), 1395);
+  const editAmounts = { neto_confirmado: 1395, total_facturar_confirmado: 1500 };
+  expectStatus(await request(`/facturacion/${draft.data.id}`, { ...editBody, ...editAmounts, version: closed.data.version + 1 }, 'PUT'), 409);
+  expectStatus(await request(`/facturacion/${draft.data.id}`, { ...editBody, ...editAmounts, neto_confirmado: 1, version: closed.data.version }, 'PUT'), 409);
+  const edited = await request(`/facturacion/${draft.data.id}`, { ...editBody, ...editAmounts, version: closed.data.version }, 'PUT');
+  expectStatus(edited);
+  assert.equal(edited.data.id, closed.data.id);
+  assert.equal(edited.data.estado, 'FACTURADA');
+  assert.equal(edited.data.numero, marker);
+  assert.equal(edited.data.version, closed.data.version + 1);
+  assert.equal((await getClosure()).revision_cierre.requiere_revision, true);
+  expectStatus(await request(`/facturacion/${draft.data.id}`, { ...editBody, ...editAmounts, version: closed.data.version }, 'PUT'), 409);
+  const restored = await request(`/facturacion/${draft.data.id}`, {
+    ...body, numero: marker, version: edited.data.version, neto_confirmado: 1410, total_facturar_confirmado: 1500
+  }, 'PUT');
+  expectStatus(restored);
+  assert.equal((await getClosure()).revision_cierre.requiere_revision, false);
+
+  const { chromium: editChromium } = await import('../../frontend/node_modules/playwright/index.mjs');
+  const editBrowser = await editChromium.launch({ headless: true, channel: 'chrome' });
+  try {
+    const page = await editBrowser.newPage({ viewport: { width: 1440, height: 1000 } });
+    await page.route('**/auth/refresh', route => route.fulfill({ json: { token, usuario: { id: String(user.id), nombre: marker, es_super_admin: true }, contexto: { propietario_id: String(owner.id), rol: 'admin', es_propietario: true, es_intermediario: true }, propietarios: [] } }));
+    await page.goto('http://localhost:4200/app/facturacion');
+    await page.getByRole('button', { name: 'Facturas y cobros', exact: true }).click();
+    await page.getByRole('button', { name: 'Editar factura', exact: true }).click();
+    await page.locator('#billing-number').waitFor();
+    await page.waitForFunction(expected => (document.querySelector('#billing-number') as HTMLInputElement)?.value === expected, marker);
+    assert.equal(await page.locator('#billing-number').inputValue(), marker);
+    await page.getByRole('button', { name: 'Guardar cambios', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    assert.equal((await prisma.facturaTransporte.findUniqueOrThrow({ where: { id: BigInt(draft.data.id) } })).version, restored.data.version);
+    await page.getByRole('button', { name: 'Editar factura', exact: true }).click();
+    await page.getByRole('button', { name: 'Guardar cambios', exact: true }).waitFor();
+    await page.waitForFunction(() => !(document.querySelector('.modal-footer .btn-outline-primary') as HTMLButtonElement)?.disabled);
+    const savedResponse = page.waitForResponse(response => response.url().endsWith(`/facturacion/${draft.data.id}`) && response.request().method() === 'PUT');
+    await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+    await page.locator('.swal2-confirm').click();
+    assert.equal((await savedResponse).status(), 200);
+    await page.getByText('Factura actualizada.', { exact: true }).waitFor();
+    await page.screenshot({ path: process.env.TEMP + '/transporte-factura-editada.png', fullPage: true });
+  } finally { await editBrowser.close(); }
+  console.log('OK: edición de factura cerrada conserva identidad, controla versión/importes y anomalías; cancelar no modifica y guardar funciona en web.');
+
   const first = await request(`/facturacion/${draft.data.id}/abonos`, { fecha: '2026-06-22', monto: 100, soporte: marker });
   expectStatus(first, 201);
+  const paidVersion = (await prisma.facturaTransporte.findUniqueOrThrow({ where: { id: BigInt(draft.data.id) } })).version;
+  expectStatus(await request(`/facturacion/${draft.data.id}`, { ...body, numero: marker, version: paidVersion, neto_confirmado: 1410, total_facturar_confirmado: 1500 }, 'PUT'), 409);
   assert.equal((await prisma.viaje.findUniqueOrThrow({ where: { id: own.id } })).cobrado, false);
   expectStatus(await request(`/facturacion/${draft.data.id}/deshacer`, { version: closed.data.version }), 409);
   const concurrent = await Promise.all([1, 2].map(() => request(`/facturacion/${draft.data.id}/abonos`, { fecha: '2026-06-23', monto: 1310, soporte: marker })));
@@ -153,7 +202,7 @@ try {
   assert.equal(paidExternal.cobrado, true);
   assert.equal(paidExternal.pagado_proveedor, false);
   assert.equal(Number(paidExternal.precio_pagar_proveedor), 400);
-  assert.equal(Number(paidExternal.utilidad), 50);
+  assert.equal(Number(paidExternal.utilidad), 70);
   assert.equal(paidOwn.fecha_cobro?.toISOString().slice(0, 10), '2026-06-23');
   assert.equal((await getClosure()).revision_cierre.requiere_revision, false);
   expectStatus(await request(`/facturacion/${draft.data.id}/deshacer`, { version: closed.data.version }), 409);
@@ -167,6 +216,10 @@ try {
   expectStatus(undoPreview);
   const reversible = await request('/facturacion', { ...reversibleBody, neto_confirmado: Number(undoPreview.data.neto), total_facturar_confirmado: Number(undoPreview.data.total_facturar) });
   expectStatus(reversible, 201); invoices.push(BigInt(reversible.data.id));
+  await prisma.viaje.update({ where: { id: reversibleTrip.id }, data: { retorno: true } });
+  const returnInvoice = await request(`/facturacion/${reversible.data.id}`);
+  expectStatus(returnInvoice);
+  assert.equal(returnInvoice.data.viajes[0].retorno, true);
   expectStatus(await request(`/facturacion/${reversible.data.id}/deshacer`, { version: reversible.data.version + 1 }), 409);
   const undone = await request(`/facturacion/${reversible.data.id}/deshacer`, { version: reversible.data.version });
   expectStatus(undone);
@@ -174,6 +227,7 @@ try {
   const freed = await request('/facturacion/viajes?search=' + encodeURIComponent(marker + '-UNDO'));
   assert.equal(freed.data.total, 1);
   assert.equal(freed.data.items[0].id, String(reversibleTrip.id));
+  assert.equal(freed.data.items[0].retorno, true);
   console.log('OK: quitar viajes del borrador los libera; deshacer factura sin abonos vuelve a habilitar sus viajes, con control de versión.');
 
   const { chromium } = await import('../../frontend/node_modules/playwright/index.mjs');
@@ -189,6 +243,13 @@ try {
       await page.getByText('640.00', { exact: false }).first().waitFor();
       await page.getByText('ACEITE PRUEBA', { exact: true }).waitFor();
       if (mobile) {
+        await page.goto('http://localhost:4200/movil/viajes');
+        await page.locator('.filter-row select').selectOption('');
+        const paidCard = page.locator('.viaje-card').filter({ hasText: marker }).filter({ hasNotText: '-UNDO' });
+        await paidCard.locator('.money-grid').waitFor();
+        assert.deepEqual(await paidCard.locator('.money-grid strong').allTextContents(), ['$ 1000.00', '$ 100.00', '$ 840.00']);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+        await page.screenshot({ path: process.env.TEMP + '/transporte-movil-importes.png', fullPage: true });
         await page.goto(`http://localhost:4200/movil/viajes/${own.id}/editar`);
         await page.locator('[formControlName="precio_flete"]').waitFor();
         assert.equal(await page.locator('[formControlName="observaciones"]').count(), 0);
@@ -216,6 +277,8 @@ try {
       } else {
         await page.goto('http://localhost:4200/app/reportes');
         await page.locator('.reports-travel-filters app-multi-select-filter').first().waitFor();
+        await page.locator('.reports-return-badge').waitFor();
+        assert.equal(await page.locator('.reports-return-badge').textContent(), ' Retorno');
         const controls = await page.locator('.reports-travel-filters > *').evaluateAll(elements => elements.map(element => ({ x: element.getBoundingClientRect().x, y: element.getBoundingClientRect().y })));
         assert.equal(controls.length, 6);
         assert.ok(controls.every(item => Math.abs(item.y - controls[0].y) < 2), JSON.stringify(controls));

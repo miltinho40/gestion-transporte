@@ -47,6 +47,7 @@ export const importesConfirmadosSchema = z.object({
 export const crearFacturaSchema = facturaSchema.and(importesConfirmadosSchema);
 export const versionFacturaSchema = z.object({ version: z.number().int().nonnegative() });
 export const cerrarFacturaSchema = versionFacturaSchema.and(importesConfirmadosSchema);
+export const editarFacturaSchema = crearFacturaSchema.and(versionFacturaSchema);
 export const numeroBorradorSchema = z.string().trim().max(80).nullable().optional();
 export const listadoFacturasSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -64,6 +65,7 @@ export const abonoFacturaSchema = z.object({
 
 export type FacturaInput = z.infer<typeof facturaSchema>;
 export type CrearFacturaInput = z.infer<typeof crearFacturaSchema>;
+export type EditarFacturaInput = z.infer<typeof editarFacturaSchema>;
 export type ConfiguracionFacturaInput = z.infer<typeof configuracionFacturaSchema>;
 export type CerrarFacturaInput = z.infer<typeof cerrarFacturaSchema>;
 export type ListadoFacturasInput = z.infer<typeof listadoFacturasSchema>;

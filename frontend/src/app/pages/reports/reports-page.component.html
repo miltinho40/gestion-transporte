@@ -204,6 +204,7 @@
               <tr
                 [class.reports-row-week-green]="isWeekGreen(row)"
                 [class.reports-row-cobrado]="row.cobrado"
+                [class.reports-row-retorno]="row.retorno"
                 [class.reports-row-detail-active]="detailOpen() && detailRowId() === row.id"
               >
                 <td class="reports-select-col">
@@ -219,7 +220,12 @@
                 <td>{{ dateOnly(row.fecha) }}</td>
                 <td>{{ row.vehiculo.placa }}</td>
                 <td>{{ row.cliente.nombre }}</td>
-                <td>{{ row.ruta.origen }} - {{ row.ruta.destino }}</td>
+                <td>
+                  {{ row.ruta.origen }} - {{ row.ruta.destino }}
+                  @if (row.retorno) {
+                    <span class="reports-return-badge"><svg lucideCornerDownLeft size="12"></svg> Retorno</span>
+                  }
+                </td>
                 <td class="text-secondary small" [title]="row.numeros_guia_remision.join(', ')">
                   {{ guiaPreview(row) }}
                 </td>

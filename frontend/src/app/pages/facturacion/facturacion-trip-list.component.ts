@@ -6,6 +6,7 @@ import {
   type MultiSelectFilterValue
 } from '../../shared/multi-select-filter.component';
 import { PaginationControlsComponent } from '../../shared/pagination-controls.component';
+import { TripReturnBadgeComponent } from '../../shared/trip-return-badge.component';
 import type { PaginationMeta } from '../../core/pagination';
 import type { Cliente, Trip, Vehicle } from './facturacion.models';
 import { guides, key, money, selectionState, shortGuides, week } from './facturacion.view-helpers';
@@ -18,7 +19,8 @@ import { guides, key, money, selectionState, shortGuides, week } from './factura
     LucidePencil,
     LucideSave,
     MultiSelectFilterComponent,
-    PaginationControlsComponent
+    PaginationControlsComponent,
+    TripReturnBadgeComponent
   ],
   templateUrl: './facturacion-trip-list.component.html',
   styleUrl: './facturacion-trip-list.component.scss'

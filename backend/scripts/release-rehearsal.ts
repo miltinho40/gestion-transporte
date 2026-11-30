@@ -24,13 +24,15 @@ const pgRestore = process.env.PG_RESTORE_PATH ?? (process.platform === 'win32' ?
 const migrationsPath = resolve('prisma/migrations');
 const localMigrations = readdirSync(migrationsPath).filter(name => /^\d{14}_/.test(name)).sort();
 const normalize = (value: unknown) => JSON.stringify(value, (_, item) => typeof item === 'bigint' ? String(item) : item);
+let supplierProfitCorrection = false;
 const inventory = async () => target.$transaction(async tx => {
   await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
   const tables = await tx.$queryRawUnsafe<{ name: string }[]>("SELECT tablename AS name FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations' ORDER BY tablename");
   const snapshots: Record<string, unknown> = {};
   for (const { name } of tables) {
     assert.ok(/^[a-z_]+$/.test(name));
-    snapshots[name] = (await tx.$queryRawUnsafe(`SELECT count(*)::text AS rows, md5(COALESCE(jsonb_agg(to_jsonb(t) - 'facturar_a_id' - 'ruta_inversa' ORDER BY t.id)::text, '[]')) AS hash FROM public."${name}" t`));
+    const ignoredProfit = supplierProfitCorrection && name === 'viajes_proveedor' ? " - 'utilidad'" : '';
+    snapshots[name] = (await tx.$queryRawUnsafe(`SELECT count(*)::text AS rows, md5(COALESCE(jsonb_agg(to_jsonb(t) - 'facturar_a_id' - 'ruta_inversa'${ignoredProfit} ORDER BY t.id)::text, '[]')) AS hash FROM public."${name}" t`));
   }
   return snapshots;
 }, { isolationLevel: 'RepeatableRead', timeout: 60000 });
@@ -54,10 +56,21 @@ try {
     assert.ok(digests.includes(item.checksum), `Cambio el SQL de una migracion ya aplicada: ${item.migration_name}`);
   }
   const pending = localMigrations.filter(name => !applied.some(item => item.migration_name === name && item.finished_at && !item.rolled_back_at));
+  supplierProfitCorrection = pending.includes('20261130001000_provider_total_payment');
   const before = await inventory();
   execFileSync(process.execPath, [resolve('node_modules/prisma/build/index.js'), 'migrate', 'deploy'], { env: { ...process.env, DATABASE_URL: targetUrl.href }, stdio: ['ignore', 'pipe', 'pipe'], timeout: 180000 });
   const after = await inventory();
   for (const table of Object.keys(before)) assert.equal(normalize(after[table]), normalize(before[table]), `Cambios inesperados en registros historicos: ${table}`);
+  if (supplierProfitCorrection) {
+    const invalid = await target.$queryRaw<{ total: bigint }[]>`SELECT count(*) AS total FROM viajes_proveedor v
+      WHERE utilidad IS DISTINCT FROM ROUND(COALESCE(
+        (SELECT d.neto FROM detalles_facturas_transporte d
+         JOIN facturas_transporte f ON f.id = d.factura_id
+         WHERE d.viaje_proveedor_id = v.id AND f.estado = 'FACTURADA'),
+        v.valor_a_facturar) - v.precio_pagar_proveedor, 2)`;
+    assert.equal(String(invalid[0]?.total), '0', 'Utilidad de proveedores incorrecta');
+    console.log('OK: solo se permite recalcular utilidad de proveedores; precios, viaticos, pagos y demas campos conservados.');
+  }
   const counts = await target.$queryRawUnsafe<{ facturas: bigint; abonos: bigint; detalles: bigint; destinatarios_propios: bigint; destinatarios_proveedores: bigint }[]>(`SELECT
     (SELECT count(*) FROM facturas_transporte) AS facturas,
     (SELECT count(*) FROM abonos_facturas_transporte) AS abonos,
@@ -70,7 +83,7 @@ try {
   // A second deployment must not reapply migrations or alter business rows.
   execFileSync(process.execPath, [resolve('node_modules/prisma/build/index.js'), 'migrate', 'deploy'], { env: { ...process.env, DATABASE_URL: targetUrl.href }, stdio: ['ignore', 'pipe', 'pipe'], timeout: 180000 });
   assert.equal(normalize(await inventory()), normalize(after));
-  const report = { verified_at: new Date().toISOString(), backup_sha256: createHash('sha256').update(readFileSync(backup)).digest('hex'), migrations: pending, preserved_tables: Object.keys(before), historical_counts: counts[0], before, after, second_deploy_unchanged: true };
+  const report = { verified_at: new Date().toISOString(), backup_sha256: createHash('sha256').update(readFileSync(backup)).digest('hex'), migrations: pending, supplier_profit_correction: supplierProfitCorrection, preserved_tables: Object.keys(before), historical_counts: counts[0], before, after, second_deploy_unchanged: true };
   writeFileSync(join(dirname(backup), 'rehearsal-report.json'), normalize(report) + '\n', { mode: 0o600 });
   console.log(`OK: ${pending.length} migraciones aplicadas; ${Object.keys(before).length} tablas originales conservadas.`);
   console.log('OK: viajes cobrados/pagados, importes y cierres intactos; sin facturas artificiales ni destinatarios asignados.');

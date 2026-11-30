@@ -78,7 +78,7 @@
                     <tr>
                       <td>{{ week(row.trip.fecha) }}</td>
                       <td>{{ row.amounts.cliente_nombre }}</td>
-                      <td>{{ row.amounts.ruta }}</td>
+                      <td>{{ row.amounts.ruta }} @if (row.trip.retorno) { <app-trip-return-badge /> }</td>
                       <td class="text-end text-nowrap">$ {{ money(row.amounts.precio) }}</td>
                       <td class="text-end text-nowrap">$ {{ money(row.amounts.a_facturar) }}</td>
                       <td class="text-end text-nowrap">
@@ -102,6 +102,11 @@
               (click)="continuePreparation.emit(f)"
             >
               <svg lucidePencil size="16"></svg> Continuar preparación
+            </button>
+          }
+          @if (f.estado === 'FACTURADA' && canWrite() && !f.abonos.length && f.saldo > 0) {
+            <button type="button" class="btn btn-outline-primary mb-3" (click)="continuePreparation.emit(f)">
+              <svg lucidePencil size="16"></svg> Editar factura
             </button>
           }
           <h3 class="h6">Abonos</h3>
