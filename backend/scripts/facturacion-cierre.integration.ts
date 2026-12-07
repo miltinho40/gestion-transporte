@@ -151,15 +151,27 @@ try {
   const edited = await request(`/facturacion/${draft.data.id}`, { ...editBody, ...editAmounts, version: closed.data.version }, 'PUT');
   expectStatus(edited);
   assert.equal(edited.data.id, closed.data.id);
-  assert.equal(edited.data.estado, 'FACTURADA');
+  assert.equal(edited.data.estado, 'PREPARACION');
   assert.equal(edited.data.numero, marker);
   assert.equal(edited.data.version, closed.data.version + 1);
+  const editedClosed = await request(`/facturacion/${draft.data.id}/cerrar`, {
+    version: edited.data.version,
+    ...editAmounts
+  });
+  expectStatus(editedClosed);
   assert.equal((await getClosure()).revision_cierre.requiere_revision, true);
   expectStatus(await request(`/facturacion/${draft.data.id}`, { ...editBody, ...editAmounts, version: closed.data.version }, 'PUT'), 409);
   const restored = await request(`/facturacion/${draft.data.id}`, {
-    ...body, numero: marker, version: edited.data.version, neto_confirmado: 1410, total_facturar_confirmado: 1500
+    ...body, numero: marker, version: editedClosed.data.version, neto_confirmado: 1410, total_facturar_confirmado: 1500
   }, 'PUT');
   expectStatus(restored);
+  assert.equal(restored.data.estado, 'PREPARACION');
+  const restoredClosed = await request(`/facturacion/${draft.data.id}/cerrar`, {
+    version: restored.data.version,
+    neto_confirmado: 1410,
+    total_facturar_confirmado: 1500
+  });
+  expectStatus(restoredClosed);
   assert.equal((await getClosure()).revision_cierre.requiere_revision, false);
 
   const { chromium: editChromium } = await import('../../frontend/node_modules/playwright/index.mjs');
@@ -173,20 +185,30 @@ try {
     await page.locator('#billing-number').waitFor();
     await page.waitForFunction(expected => (document.querySelector('#billing-number') as HTMLInputElement)?.value === expected, marker);
     assert.equal(await page.locator('#billing-number').inputValue(), marker);
-    await page.getByRole('button', { name: 'Guardar cambios', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Guardar en preparación', exact: true }).waitFor();
     await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
-    assert.equal((await prisma.facturaTransporte.findUniqueOrThrow({ where: { id: BigInt(draft.data.id) } })).version, restored.data.version);
+    assert.equal((await prisma.facturaTransporte.findUniqueOrThrow({ where: { id: BigInt(draft.data.id) } })).version, restoredClosed.data.version);
     await page.getByRole('button', { name: 'Editar factura', exact: true }).click();
-    await page.getByRole('button', { name: 'Guardar cambios', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Guardar en preparación', exact: true }).waitFor();
     await page.waitForFunction(() => !(document.querySelector('.modal-footer .btn-outline-primary') as HTMLButtonElement)?.disabled);
     const savedResponse = page.waitForResponse(response => response.url().endsWith(`/facturacion/${draft.data.id}`) && response.request().method() === 'PUT');
-    await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+    await page.getByRole('button', { name: 'Guardar en preparación', exact: true }).click();
     await page.locator('.swal2-confirm').click();
     assert.equal((await savedResponse).status(), 200);
-    await page.getByText('Factura actualizada.', { exact: true }).waitFor();
+    await page.getByText('Factura modificada y devuelta a preparación.', { exact: true }).waitFor();
     await page.screenshot({ path: process.env.TEMP + '/transporte-factura-editada.png', fullPage: true });
   } finally { await editBrowser.close(); }
-  console.log('OK: edición de factura cerrada conserva identidad, controla versión/importes y anomalías; cancelar no modifica y guardar funciona en web.');
+  const preparedAfterUi = await prisma.facturaTransporte.findUniqueOrThrow({
+    where: { id: BigInt(draft.data.id) }
+  });
+  assert.equal(preparedAfterUi.estado, 'PREPARACION');
+  const closedAfterUi = await request(`/facturacion/${draft.data.id}/cerrar`, {
+    version: preparedAfterUi.version,
+    neto_confirmado: 1410,
+    total_facturar_confirmado: 1500
+  });
+  expectStatus(closedAfterUi);
+  console.log('OK: editar permite cambiar viajes y devuelve la factura a preparación; cancelar no modifica y el cierre posterior funciona.');
 
   const first = await request(`/facturacion/${draft.data.id}/abonos`, { fecha: '2026-06-22', monto: 100, soporte: marker });
   expectStatus(first, 201);

@@ -158,6 +158,8 @@ model Usuario {
   evaluaciones_asistente   EvaluacionAsistente[]   @relation("EvaluacionesAsistenteUsuario")
   evaluaciones_revisadas   EvaluacionAsistente[]   @relation("EvaluacionesAsistenteRevisor")
   sesiones                 SesionUsuario[]
+  passkeys                 PasskeyCredential[]
+  passkey_challenges       PasskeyChallenge[]
 
   @@map("usuarios")
 }
@@ -181,6 +183,42 @@ model SesionUsuario {
   @@index([usuario_id, revocada_en, expira_en])
   @@index([propietario_id, revocada_en])
   @@map("sesiones_usuario")
+}
+
+model PasskeyCredential {
+  id            String    @id @default(uuid()) @db.Uuid
+  usuario_id    BigInt
+  credential_id String    @unique @db.VarChar(1024)
+  public_key    Bytes
+  counter       BigInt    @default(0)
+  transports    String[]  @default([])
+  device_type   String?   @db.VarChar(40)
+  backed_up     Boolean   @default(false)
+  nombre        String    @default("Passkey") @db.VarChar(80)
+  ultimo_uso_en DateTime? @db.Timestamptz(6)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @updatedAt @db.Timestamptz(6)
+
+  usuario Usuario @relation(fields: [usuario_id], references: [id], onDelete: Cascade)
+
+  @@index([usuario_id])
+  @@map("passkey_credentials")
+}
+
+model PasskeyChallenge {
+  id         String    @id @default(uuid()) @db.Uuid
+  usuario_id BigInt?
+  challenge  String    @unique @db.VarChar(255)
+  proposito  String    @db.VarChar(20)
+  expira_en  DateTime  @db.Timestamptz(6)
+  usado_en   DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+
+  usuario Usuario? @relation(fields: [usuario_id], references: [id], onDelete: Cascade)
+
+  @@index([usuario_id])
+  @@index([expira_en])
+  @@map("passkey_challenges")
 }
 
 model AuditoriaEvento {
@@ -319,7 +357,7 @@ model EvaluacionAsistente {
   propietario  Propietario           @relation(fields: [propietario_id], references: [id], onDelete: Cascade)
   usuario      Usuario               @relation("EvaluacionesAsistenteUsuario", fields: [usuario_id], references: [id], onDelete: Cascade)
   revisado_por Usuario?              @relation("EvaluacionesAsistenteRevisor", fields: [revisado_por_id], references: [id], onDelete: SetNull)
-  ejemplo       EjemploAsistente?
+  ejemplo      EjemploAsistente?
 
   @@index([propietario_id, calificacion, created_at])
   @@index([propietario_id, estado_revision, created_at])
@@ -329,16 +367,16 @@ model EvaluacionAsistente {
 }
 
 model EjemploAsistente {
-  id                    BigInt    @id @default(autoincrement())
-  evaluacion_id         BigInt    @unique
-  propietario_id        BigInt
-  mensaje_usuario       String    @db.Text
-  correccion            String    @db.Text
-  herramienta_esperada  String    @db.VarChar(80)
-  parametros_esperados  Json?
-  activo                Boolean   @default(true)
-  created_at            DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at            DateTime  @updatedAt @db.Timestamptz(6)
+  id                   BigInt   @id @default(autoincrement())
+  evaluacion_id        BigInt   @unique
+  propietario_id       BigInt
+  mensaje_usuario      String   @db.Text
+  correccion           String   @db.Text
+  herramienta_esperada String   @db.VarChar(80)
+  parametros_esperados Json?
+  activo               Boolean  @default(true)
+  created_at           DateTime @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime @updatedAt @db.Timestamptz(6)
 
   evaluacion  EvaluacionAsistente @relation(fields: [evaluacion_id], references: [id], onDelete: Cascade)
   propietario Propietario         @relation(fields: [propietario_id], references: [id], onDelete: Cascade)
@@ -411,107 +449,110 @@ model PreferenciaAsistente {
 }
 
 model ConfiguracionFacturacion {
-  modalidad_comision String @default("AL_PAGAR") @db.VarChar(20)
-  id BigInt @id @default(autoincrement())
-  propietario_id BigInt
-  cliente_id BigInt @unique
-  destinatario_id BigInt?
-  ir_cliente Boolean @default(false)
-  ir_empresa Boolean @default(true)
-  cliente Cliente @relation("ClienteConfiguracion", fields: [cliente_id], references: [id])
-  destinatario Cliente? @relation("DestinoConfiguracion", fields: [destinatario_id], references: [id])
+  modalidad_comision String   @default("AL_PAGAR") @db.VarChar(20)
+  id                 BigInt   @id @default(autoincrement())
+  propietario_id     BigInt
+  cliente_id         BigInt   @unique
+  destinatario_id    BigInt?
+  ir_cliente         Boolean  @default(false)
+  ir_empresa         Boolean  @default(true)
+  cliente            Cliente  @relation("ClienteConfiguracion", fields: [cliente_id], references: [id])
+  destinatario       Cliente? @relation("DestinoConfiguracion", fields: [destinatario_id], references: [id])
+
   @@index([propietario_id])
   @@map("configuracion_facturacion")
 }
 
 model FacturaTransporte {
-  modalidad_comision String @default("AL_PAGAR") @db.VarChar(20)
-  estado String @default("FACTURADA") @db.VarChar(20)
-  version Int @default(0)
-  id BigInt @id @default(autoincrement())
-  propietario_id BigInt
-  destinatario_id BigInt
-  numero String? @db.VarChar(80)
-  fecha DateTime @db.Date
-  comision_empresa Decimal @db.Decimal(5,2)
-  ir_empresa Boolean
-  total_facturar Decimal @db.Decimal(12,2)
-  total_comision Decimal @db.Decimal(12,2)
-  total_ir Decimal @db.Decimal(12,2)
-  neto Decimal @db.Decimal(12,2)
-  created_at DateTime @default(now()) @db.Timestamptz(6)
-  destinatario Cliente @relation(fields: [destinatario_id], references: [id])
-  detalles DetalleFacturaTransporte[]
-  abonos AbonoFacturaTransporte[]
+  modalidad_comision String                     @default("AL_PAGAR") @db.VarChar(20)
+  estado             String                     @default("FACTURADA") @db.VarChar(20)
+  version            Int                        @default(0)
+  id                 BigInt                     @id @default(autoincrement())
+  propietario_id     BigInt
+  destinatario_id    BigInt
+  numero             String?                    @db.VarChar(80)
+  fecha              DateTime                   @db.Date
+  comision_empresa   Decimal                    @db.Decimal(5, 2)
+  ir_empresa         Boolean
+  total_facturar     Decimal                    @db.Decimal(12, 2)
+  total_comision     Decimal                    @db.Decimal(12, 2)
+  total_ir           Decimal                    @db.Decimal(12, 2)
+  neto               Decimal                    @db.Decimal(12, 2)
+  created_at         DateTime                   @default(now()) @db.Timestamptz(6)
+  destinatario       Cliente                    @relation(fields: [destinatario_id], references: [id])
+  detalles           DetalleFacturaTransporte[]
+  abonos             AbonoFacturaTransporte[]
+
   @@unique([propietario_id, numero])
   @@index([propietario_id, fecha])
   @@map("facturas_transporte")
 }
 
 model DetalleFacturaTransporte {
-  id BigInt @id @default(autoincrement())
-  factura_id BigInt
-  viaje_id BigInt? @unique
-  viaje_proveedor_id BigInt? @unique
-  cliente_nombre String
-  ruta String
-  precio Decimal @db.Decimal(12,2)
-  comision_cliente Decimal @db.Decimal(5,2)
-  ir_cliente Boolean
-  monto_comision_cliente Decimal @db.Decimal(12,2)
-  monto_ir_cliente Decimal @db.Decimal(12,2)
-  a_facturar Decimal @db.Decimal(12,2)
-  comision_empresa Decimal @db.Decimal(12,2)
-  ir_empresa Decimal @db.Decimal(12,2)
-  neto Decimal @db.Decimal(12,2)
-  factura FacturaTransporte @relation(fields: [factura_id], references: [id])
-  viaje Viaje? @relation(fields: [viaje_id], references: [id], onDelete: Restrict)
-  viaje_proveedor ViajeProveedor? @relation(fields: [viaje_proveedor_id], references: [id], onDelete: Restrict)
+  id                     BigInt            @id @default(autoincrement())
+  factura_id             BigInt
+  viaje_id               BigInt?           @unique
+  viaje_proveedor_id     BigInt?           @unique
+  cliente_nombre         String
+  ruta                   String
+  precio                 Decimal           @db.Decimal(12, 2)
+  comision_cliente       Decimal           @db.Decimal(5, 2)
+  ir_cliente             Boolean
+  monto_comision_cliente Decimal           @db.Decimal(12, 2)
+  monto_ir_cliente       Decimal           @db.Decimal(12, 2)
+  a_facturar             Decimal           @db.Decimal(12, 2)
+  comision_empresa       Decimal           @db.Decimal(12, 2)
+  ir_empresa             Decimal           @db.Decimal(12, 2)
+  neto                   Decimal           @db.Decimal(12, 2)
+  factura                FacturaTransporte @relation(fields: [factura_id], references: [id])
+  viaje                  Viaje?            @relation(fields: [viaje_id], references: [id], onDelete: Restrict)
+  viaje_proveedor        ViajeProveedor?   @relation(fields: [viaje_proveedor_id], references: [id], onDelete: Restrict)
+
   @@index([factura_id])
   @@map("detalles_facturas_transporte")
 }
 
 model AbonoFacturaTransporte {
-  id BigInt @id @default(autoincrement())
+  id         BigInt            @id @default(autoincrement())
   factura_id BigInt
-  fecha DateTime @db.Date
-  monto Decimal @db.Decimal(12,2)
-  soporte String @db.VarChar(120)
-  created_at DateTime @default(now()) @db.Timestamptz(6)
-  factura FacturaTransporte @relation(fields: [factura_id], references: [id])
+  fecha      DateTime          @db.Date
+  monto      Decimal           @db.Decimal(12, 2)
+  soporte    String            @db.VarChar(120)
+  created_at DateTime          @default(now()) @db.Timestamptz(6)
+  factura    FacturaTransporte @relation(fields: [factura_id], references: [id])
+
   @@index([factura_id])
   @@map("abonos_facturas_transporte")
 }
 
 model Cliente {
-  configuracion_facturacion ConfiguracionFacturacion? @relation("ClienteConfiguracion")
-  destinos_facturacion ConfiguracionFacturacion[] @relation("DestinoConfiguracion")
-  facturas_emitidas FacturaTransporte[]
-  id                  BigInt   @id @default(autoincrement())
-  propietario_id      BigInt
-  nombre              String   @db.VarChar(150)
-  ruc_cedula          String   @db.VarChar(20)
-  contacto_nombre     String?  @db.VarChar(120)
-  telefono            String?  @db.VarChar(30)
-  email               String?  @db.VarChar(150)
-  direccion           String?  @db.VarChar(255)
-  porcentaje_comision Decimal  @default(0) @db.Decimal(5, 2)
-  activo              Boolean  @default(true)
-  created_at          DateTime @default(now()) @db.Timestamptz(6)
-  updated_at          DateTime @updatedAt @db.Timestamptz(6)
+  configuracion_facturacion ConfiguracionFacturacion?  @relation("ClienteConfiguracion")
+  destinos_facturacion      ConfiguracionFacturacion[] @relation("DestinoConfiguracion")
+  facturas_emitidas         FacturaTransporte[]
+  id                        BigInt                     @id @default(autoincrement())
+  propietario_id            BigInt
+  nombre                    String                     @db.VarChar(150)
+  ruc_cedula                String                     @db.VarChar(20)
+  contacto_nombre           String?                    @db.VarChar(120)
+  telefono                  String?                    @db.VarChar(30)
+  email                     String?                    @db.VarChar(150)
+  direccion                 String?                    @db.VarChar(255)
+  porcentaje_comision       Decimal                    @default(0) @db.Decimal(5, 2)
+  activo                    Boolean                    @default(true)
+  created_at                DateTime                   @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime                   @updatedAt @db.Timestamptz(6)
 
-  propietario      Propietario      @relation(fields: [propietario_id], references: [id])
-  viajes Viaje[] @relation("ViajeCliente")
-  viajes_proveedor ViajeProveedor[] @relation("ProveedorCliente")
+  propietario            Propietario      @relation(fields: [propietario_id], references: [id])
+  viajes                 Viaje[]          @relation("ViajeCliente")
+  viajes_proveedor       ViajeProveedor[] @relation("ProveedorCliente")
+  viajes_a_facturar      Viaje[]          @relation("ViajeFacturarA")
+  proveedores_a_facturar ViajeProveedor[] @relation("ProveedorFacturarA")
 
   @@unique([propietario_id, ruc_cedula])
   @@index([propietario_id])
   @@index([propietario_id, activo, nombre], map: "idx_clientes_prop_activo_nombre")
   @@map("clientes")
-  viajes_a_facturar Viaje[] @relation("ViajeFacturarA")
-  proveedores_a_facturar ViajeProveedor[] @relation("ProveedorFacturarA")
 }
-
 
 model Proveedor {
   id                  BigInt   @id @default(autoincrement())
@@ -732,48 +773,48 @@ model RutaPeaje {
 }
 
 model Viaje {
-  @@index([propietario_id,facturar_a_id],map:"viajes_facturar_a_idx")
-  facturar_a_id BigInt?
-  facturar_a Cliente? @relation("ViajeFacturarA", fields:[facturar_a_id], references:[id], onDelete:Restrict)
-  detalle_factura DetalleFacturaTransporte?
-  id                           BigInt      @id @default(autoincrement())
+  facturar_a_id                BigInt?
+  facturar_a                   Cliente?                  @relation("ViajeFacturarA", fields: [facturar_a_id], references: [id], onDelete: Restrict)
+  detalle_factura              DetalleFacturaTransporte?
+  id                           BigInt                    @id @default(autoincrement())
   propietario_id               BigInt
   cliente_id                   BigInt
   vehiculo_id                  BigInt
   conductor_id                 BigInt
   tarifa_ruta_id               BigInt
-  fecha_salida                 DateTime    @default(dbgenerated("CURRENT_DATE")) @db.Date
-  fecha_llegada                DateTime?   @db.Date
+  fecha_salida                 DateTime                  @default(dbgenerated("CURRENT_DATE")) @db.Date
+  fecha_llegada                DateTime?                 @db.Date
   descripcion_carga            String?
-  peso_carga_kg                Decimal?    @db.Decimal(12, 2)
-  numeros_guia_remision        String[]    @default([])
-  precio_flete                 Decimal     @db.Decimal(12, 2)
-  porcentaje_comision_aplicado Decimal     @default(0) @db.Decimal(5, 2)
-  valor_comision               Decimal     @default(0) @db.Decimal(12, 2)
-  precio_real_flete            Decimal     @default(0) @db.Decimal(12, 2)
-  galones_diesel               Decimal     @default(0) @db.Decimal(12, 2)
-  costo_diesel                 Decimal     @default(0) @db.Decimal(12, 2)
-  costo_peajes                 Decimal     @default(0) @db.Decimal(12, 2)
-  costo_estimado_gastos        Decimal     @default(0) @db.Decimal(12, 2)
-  viaticos                     Decimal     @default(0) @db.Decimal(12, 2)
-  costo_real_gastos            Decimal?    @db.Decimal(12, 2)
-  cobrado                      Boolean     @default(false)
-  retorno                      Boolean     @default(false)
-  fecha_cobro                  DateTime?   @db.Date
-  soporte_cobro                String?     @db.VarChar(80)
+  peso_carga_kg                Decimal?                  @db.Decimal(12, 2)
+  numeros_guia_remision        String[]                  @default([])
+  precio_flete                 Decimal                   @db.Decimal(12, 2)
+  porcentaje_comision_aplicado Decimal                   @default(0) @db.Decimal(5, 2)
+  valor_comision               Decimal                   @default(0) @db.Decimal(12, 2)
+  precio_real_flete            Decimal                   @default(0) @db.Decimal(12, 2)
+  galones_diesel               Decimal                   @default(0) @db.Decimal(12, 2)
+  costo_diesel                 Decimal                   @default(0) @db.Decimal(12, 2)
+  costo_peajes                 Decimal                   @default(0) @db.Decimal(12, 2)
+  costo_estimado_gastos        Decimal                   @default(0) @db.Decimal(12, 2)
+  viaticos                     Decimal                   @default(0) @db.Decimal(12, 2)
+  costo_real_gastos            Decimal?                  @db.Decimal(12, 2)
+  cobrado                      Boolean                   @default(false)
+  retorno                      Boolean                   @default(false)
+  fecha_cobro                  DateTime?                 @db.Date
+  soporte_cobro                String?                   @db.VarChar(80)
   sin_factura_cobro            Boolean?
-  estado                       EstadoViaje @default(PROGRAMADO)
+  estado                       EstadoViaje               @default(PROGRAMADO)
   observaciones                String?
-  created_at                   DateTime    @default(now()) @db.Timestamptz(6)
-  updated_at                   DateTime    @updatedAt @db.Timestamptz(6)
+  created_at                   DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at                   DateTime                  @updatedAt @db.Timestamptz(6)
 
   propietario  Propietario  @relation(fields: [propietario_id], references: [id])
-  cliente Cliente @relation("ViajeCliente", fields: [cliente_id], references: [id])
+  cliente      Cliente      @relation("ViajeCliente", fields: [cliente_id], references: [id])
   vehiculo     Vehiculo     @relation(fields: [vehiculo_id], references: [id])
   conductor    Conductor    @relation(fields: [conductor_id], references: [id])
   tarifa_ruta  TarifaRuta   @relation(fields: [tarifa_ruta_id], references: [id])
   gastos_viaje GastoViaje[]
 
+  @@index([propietario_id, facturar_a_id], map: "viajes_facturar_a_idx")
   @@index([propietario_id, fecha_salida])
   @@index([propietario_id, fecha_llegada])
   @@index([propietario_id, cliente_id])
@@ -790,42 +831,42 @@ model Viaje {
 }
 
 model ViajeProveedor {
-  @@index([propietario_id,facturar_a_id],map:"viajes_proveedor_facturar_a_idx")
-  facturar_a_id BigInt?
-  facturar_a Cliente? @relation("ProveedorFacturarA", fields:[facturar_a_id], references:[id], onDelete:Restrict)
-  detalle_factura DetalleFacturaTransporte?
-  id                     BigInt      @id @default(autoincrement())
+  facturar_a_id          BigInt?
+  facturar_a             Cliente?                  @relation("ProveedorFacturarA", fields: [facturar_a_id], references: [id], onDelete: Restrict)
+  detalle_factura        DetalleFacturaTransporte?
+  id                     BigInt                    @id @default(autoincrement())
   propietario_id         BigInt
   cliente_id             BigInt
   proveedor_id           BigInt
   tarifa_ruta_id         BigInt
-  fecha_salida           DateTime    @default(dbgenerated("CURRENT_DATE")) @db.Date
-  fecha_llegada          DateTime?   @db.Date
+  fecha_salida           DateTime                  @default(dbgenerated("CURRENT_DATE")) @db.Date
+  fecha_llegada          DateTime?                 @db.Date
   descripcion_carga      String?
-  numeros_guia_remision  String[]    @default([])
-  precio_viaje           Decimal     @default(0) @db.Decimal(12, 2)
-  valor_a_facturar       Decimal     @default(0) @db.Decimal(12, 2)
-  precio_pagar_proveedor Decimal     @default(0) @db.Decimal(12, 2)
-  viaticos               Decimal     @default(0) @db.Decimal(12, 2)
-  utilidad               Decimal     @default(0) @db.Decimal(12, 2)
-  cobrado                Boolean     @default(false)
-  fecha_cobro            DateTime?   @db.Date
-  soporte_cobro          String?     @db.VarChar(80)
-  sin_factura_cobro      Boolean     @default(false)
-  pagado_proveedor       Boolean     @default(false)
-  fecha_pago_proveedor   DateTime?   @db.Date
-  soporte_pago_proveedor String?     @db.VarChar(80)
-  proveedor_sin_factura  Boolean     @default(false)
-  estado                 EstadoViaje @default(PROGRAMADO)
+  numeros_guia_remision  String[]                  @default([])
+  precio_viaje           Decimal                   @default(0) @db.Decimal(12, 2)
+  valor_a_facturar       Decimal                   @default(0) @db.Decimal(12, 2)
+  precio_pagar_proveedor Decimal                   @default(0) @db.Decimal(12, 2)
+  viaticos               Decimal                   @default(0) @db.Decimal(12, 2)
+  utilidad               Decimal                   @default(0) @db.Decimal(12, 2)
+  cobrado                Boolean                   @default(false)
+  fecha_cobro            DateTime?                 @db.Date
+  soporte_cobro          String?                   @db.VarChar(80)
+  sin_factura_cobro      Boolean                   @default(false)
+  pagado_proveedor       Boolean                   @default(false)
+  fecha_pago_proveedor   DateTime?                 @db.Date
+  soporte_pago_proveedor String?                   @db.VarChar(80)
+  proveedor_sin_factura  Boolean                   @default(false)
+  estado                 EstadoViaje               @default(PROGRAMADO)
   observaciones          String?
-  created_at             DateTime    @default(now()) @db.Timestamptz(6)
-  updated_at             DateTime    @updatedAt @db.Timestamptz(6)
+  created_at             DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime                  @updatedAt @db.Timestamptz(6)
 
   propietario Propietario @relation(fields: [propietario_id], references: [id])
-  cliente Cliente @relation("ProveedorCliente", fields: [cliente_id], references: [id])
+  cliente     Cliente     @relation("ProveedorCliente", fields: [cliente_id], references: [id])
   proveedor   Proveedor   @relation(fields: [proveedor_id], references: [id])
   tarifa_ruta TarifaRuta  @relation(fields: [tarifa_ruta_id], references: [id])
 
+  @@index([propietario_id, facturar_a_id], map: "viajes_proveedor_facturar_a_idx")
   @@index([propietario_id, fecha_llegada])
   @@index([propietario_id, fecha_salida])
   @@index([propietario_id, cliente_id, fecha_llegada], map: "idx_viajes_prov_prop_cliente_llegada")

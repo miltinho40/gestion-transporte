@@ -87,4 +87,14 @@ describe('AuthService', () => {
     expect(service.isSuperAdmin()).toBeTrue();
     expect(service.contexto()).toBeNull();
   });
+
+  it('activa el propietario de una sesion iniciada con passkey', () => {
+    service.selectContext('20').subscribe();
+    const request = http.expectOne((item) => item.url.endsWith('/auth/contexto'));
+    expect(request.request.body).toEqual({ propietario_id: '20' });
+    request.flush(response);
+
+    expect(service.contexto()?.propietario_id).toBe('20');
+    expect(service.token()).toBe(response.token);
+  });
 });

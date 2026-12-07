@@ -645,19 +645,26 @@ export const editarFactura = async (
         ir_empresa: data.ir_empresa,
         modalidad_comision: data.modalidad_comision,
         ...totals,
+        estado: 'PREPARACION',
         version: { increment: 1 },
         detalles: { create: detalles }
       },
       include
     });
-    await applyInvoiceAmounts(tx, detalles);
-    const removedIds = externalIds.filter((oldId) =>
-      !detalles.some((d) => d.viaje_proveedor_id === oldId)
-    );
-    for (const removedId of removedIds) {
-      const v = await tx.viajeProveedor.findUniqueOrThrow({ where: { id: removedId } });
+    // A preparation must not keep the financial effects of the previously closed invoice.
+    // Closing it again will apply the newly confirmed amounts.
+    for (const detail of current.detalles) {
+      if (detail.viaje_id) {
+        await tx.viaje.update({
+          where: { id: detail.viaje_id },
+          data: { precio_real_flete: detail.precio }
+        });
+        continue;
+      }
+      const externalId = detail.viaje_proveedor_id!;
+      const v = await tx.viajeProveedor.findUniqueOrThrow({ where: { id: externalId } });
       await tx.viajeProveedor.update({
-        where: { id: removedId },
+        where: { id: externalId },
         data: { utilidad: calcularUtilidadProveedor(v.valor_a_facturar, v.precio_pagar_proveedor) }
       });
     }
@@ -667,7 +674,8 @@ export const editarFactura = async (
     ...audit,
     entidad: 'facturacion',
     entidadId: id,
-    accion: 'editar_cerrada',
+    accion: 'reabrir_para_edicion',
+    resumen: `Factura ${saved.numero ?? '#' + id} modificada y devuelta a preparacion.`,
     antes,
     despues: saved
   });

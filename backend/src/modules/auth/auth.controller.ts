@@ -14,8 +14,17 @@ import {
   changePassword,
   getMe,
   login,
-  refreshSession
+  refreshSession,
+  selectSessionContext
 } from './auth.service.js';
+import {
+  authenticatePasskey,
+  authenticationOptions,
+  listPasskeys,
+  registerPasskey,
+  registrationOptions,
+  removePasskey
+} from './auth.passkey.js';
 
 export const loginController = asyncHandler(async (req: Request, res: Response) => {
   const result = await login(req.body, {
@@ -89,5 +98,72 @@ export const changePasswordController = asyncHandler(async (req: Request, res: R
     accion: 'cambiar_clave',
     resumen: 'Cambio de clave del usuario logueado'
   });
+  res.json(result);
+});
+
+export const listPasskeysController = asyncHandler(async (req: Request, res: Response) => {
+  res.json(await listPasskeys(req.user!.usuario_id));
+});
+
+export const passkeyRegistrationOptionsController = asyncHandler(
+  async (req: Request, res: Response) => {
+    res.json(await registrationOptions(req.user!.usuario_id, req.get('origin')));
+  }
+);
+
+export const registerPasskeyController = asyncHandler(async (req: Request, res: Response) => {
+  const result = await registerPasskey(req.user!.usuario_id, req.body, req.get('origin'));
+  await recordAuditEvent({
+    ...auditContextFromRequest(req),
+    entidad: 'auth',
+    accion: 'registrar_passkey',
+    resumen: `Passkey registrada: ${result.nombre}`
+  });
+  res.status(201).json(result);
+});
+
+export const removePasskeyController = asyncHandler(async (req: Request, res: Response) => {
+  await removePasskey(req.user!.usuario_id, String(req.params.id));
+  await recordAuditEvent({
+    ...auditContextFromRequest(req),
+    entidad: 'auth',
+    accion: 'eliminar_passkey',
+    resumen: 'Passkey eliminada por el usuario'
+  });
+  res.status(204).send();
+});
+
+export const passkeyAuthenticationOptionsController = asyncHandler(
+  async (req: Request, res: Response) => {
+    res.json(await authenticationOptions(req.get('origin')));
+  }
+);
+
+export const authenticatePasskeyController = asyncHandler(async (req: Request, res: Response) => {
+  const result = await authenticatePasskey(req.body, {
+    origin: req.get('origin'),
+    clientIp: clientIpFromRequest(req),
+    userAgent: req.get('user-agent') ?? null
+  });
+  const { refresh_token: refreshToken, ...response } = result;
+  setRefreshCookie(res, refreshToken);
+  await recordAuditEvent({
+    propietarioId: response.contexto?.propietario_id,
+    usuarioId: response.usuario.id,
+    ip: clientIpFromRequest(req),
+    userAgent: req.get('user-agent') ?? null,
+    entidad: 'auth',
+    accion: 'login_passkey',
+    resumen: `Inicio de sesion con passkey: ${response.usuario.email}`
+  });
+  res.json(response);
+});
+
+export const selectContextController = asyncHandler(async (req: Request, res: Response) => {
+  const result = await selectSessionContext(
+    req.user!.usuario_id,
+    req.user!.sesion_id!,
+    req.body.propietario_id
+  );
   res.json(result);
 });

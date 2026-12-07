@@ -11,7 +11,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime } from 'rxjs';
-import { LucideSave, LucideCopy, LucideX } from '@lucide/angular';
+import { LucideSave, LucideCopy, LucidePlus, LucideX } from '@lucide/angular';
 import Swal from 'sweetalert2';
 import { AutoDismissAlertDirective } from '../../shared/auto-dismiss-alert.directive';
 import { FacturarAFieldComponent } from '../../shared/facturar-a-field.component';
@@ -44,6 +44,7 @@ import {
     FormsModule,
     LucideSave,
     LucideCopy,
+    LucidePlus,
     LucideX,
     AutoDismissAlertDirective,
     FacturarAFieldComponent,
@@ -75,6 +76,8 @@ export class FacturacionPreparationModalComponent implements OnInit {
 
   private readonly calculationChanges = new Subject<void>();
 
+  private readonly availableSearchChanges = new Subject<void>();
+
   private calculationSequence = 0;
 
   readonly error = signal<string | null>(null);
@@ -90,6 +93,16 @@ export class FacturacionPreparationModalComponent implements OnInit {
   readonly copyKeys = signal<Set<string>>(new Set());
 
   readonly billingMessage = signal<string | null>(null);
+
+  readonly availableTrips = signal<Trip[]>([]);
+
+  readonly availableLoading = signal(false);
+
+  readonly availableTotal = signal(0);
+
+  availableSearch = '';
+
+  private availableSequence = 0;
 
   readonly billingPrice = computed(
     () => this.billingRows().reduce((sum, t) => sum + Math.round(Number(t.precio) * 100), 0) / 100
@@ -153,12 +166,70 @@ export class FacturacionPreparationModalComponent implements OnInit {
       next.delete(key);
       return next;
     });
+    if (this.draftId && trip.destinatario_id === this.recipient) {
+      this.availableTrips.update((rows) =>
+        rows.some((row) => this.key(row) === key) ? rows : [trip, ...rows]
+      );
+      this.availableTotal.update((total) => total + 1);
+    }
     this.resetPreview();
     this.billingMessage.set(
       this.draftId
         ? 'Viaje quitado. Guarda los cambios para dejarlo disponible para facturar.'
         : 'Viaje quitado. Sigue disponible para facturar.'
     );
+  }
+
+  addBillingTrip(trip: Trip) {
+    if (this.busy() || this.billingRows().some((row) => this.key(row) === this.key(trip))) return;
+    this.billingRows.update((rows) => [...rows, { ...trip }]);
+    this.availableTrips.update((rows) =>
+      rows.filter((row) => this.key(row) !== this.key(trip))
+    );
+    this.availableTotal.update((total) => Math.max(0, total - 1));
+    this.billingMessage.set('Viaje agregado. Guarda los cambios para reservarlo en esta factura.');
+    this.resetPreview();
+  }
+
+  searchAvailableTrips() {
+    if (!this.draftId) return;
+    this.availableSearchChanges.next();
+  }
+
+  loadAvailableTrips() {
+    const sequence = ++this.availableSequence;
+    if (!this.draftId || !this.recipient) {
+      this.availableTrips.set([]);
+      this.availableTotal.set(0);
+      return;
+    }
+    this.availableLoading.set(true);
+    this.api
+      .trips({
+        search: this.availableSearch,
+        page: 1,
+        limit: 100,
+        solo_propios: false,
+        destinatario_id: this.recipient,
+        cliente_ids: '',
+        vehiculo_ids: '',
+        semanas: ''
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          if (sequence !== this.availableSequence) return;
+          const selectedKeys = new Set(this.billingRows().map((trip) => this.key(trip)));
+          this.availableTrips.set(result.items.filter((trip) => !selectedKeys.has(this.key(trip))));
+          this.availableTotal.set(result.total);
+          this.availableLoading.set(false);
+        },
+        error: (error) => {
+          if (sequence !== this.availableSequence) return;
+          this.availableLoading.set(false);
+          this.fail(error);
+        }
+      });
   }
 
   toggleCopy(trip: Trip) {
@@ -251,6 +322,7 @@ export class FacturacionPreparationModalComponent implements OnInit {
     if (this.editingClosed()) {
       this.applyRecipientDefaults();
       this.resetPreview();
+      this.loadAvailableTrips();
       return;
     }
     this.draftSequence++;
@@ -360,6 +432,7 @@ export class FacturacionPreparationModalComponent implements OnInit {
     if (this.busy()) return;
     this.draftSequence++;
     this.recipientSequence++;
+    this.availableSequence++;
     this.billingOpen.set(false);
     this.invalidateCalculation();
     this.closed.emit();
@@ -409,6 +482,7 @@ export class FacturacionPreparationModalComponent implements OnInit {
           this.billingRows.set([...rows.values()]);
           this.busy.set(false);
           this.resetPreview();
+          this.loadAvailableTrips();
         },
         error: (e) => this.fail(e)
       });
@@ -423,11 +497,11 @@ export class FacturacionPreparationModalComponent implements OnInit {
         return;
       }
       const result = await Swal.fire({
-        title: 'Guardar cambios en la factura',
-        text: `A facturar: $ ${this.money(p.total_facturar)}. Neto: $ ${this.money(p.neto)}.`,
+        title: 'Guardar y volver a preparación',
+        text: `A facturar: $ ${this.money(p.total_facturar)}. Neto: $ ${this.money(p.neto)}. La factura quedará en preparación para que puedas revisarla y cerrarla nuevamente.`,
         icon: 'question',
         showCancelButton: true,
-        confirmButtonText: 'Guardar cambios',
+        confirmButtonText: 'Guardar en preparación',
         cancelButtonText: 'Cancelar'
       });
       if (!result.isConfirmed || this.busy() || this.destroyRef.destroyed) return;
@@ -505,6 +579,9 @@ export class FacturacionPreparationModalComponent implements OnInit {
     this.calculationChanges
       .pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.calculate());
+    this.availableSearchChanges
+      .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.loadAvailableTrips());
   }
   ngOnInit() {
     this.selected.set(this.initialSelected().map((trip) => ({ ...trip })));

@@ -4,13 +4,27 @@ import { createRateLimitMiddleware } from '../../middlewares/rate-limit.middlewa
 import { validateBody } from '../../middlewares/validate.middleware.js';
 import {
   acceptInvitationController,
+  authenticatePasskeyController,
   changePasswordController,
   loginController,
   logoutController,
   refreshController,
-  meController
+  meController,
+  listPasskeysController,
+  passkeyAuthenticationOptionsController,
+  passkeyRegistrationOptionsController,
+  registerPasskeyController,
+  removePasskeyController,
+  selectContextController
 } from './auth.controller.js';
-import { acceptInvitationSchema, changePasswordSchema, loginSchema } from './auth.schema.js';
+import {
+  acceptInvitationSchema,
+  changePasswordSchema,
+  loginSchema,
+  passkeyAuthenticationSchema,
+  passkeyRegistrationSchema,
+  selectContextSchema
+} from './auth.schema.js';
 
 export const authRouter = Router();
 
@@ -26,6 +40,13 @@ const refreshRateLimit = createRateLimitMiddleware({
 });
 
 authRouter.post('/login', loginRateLimit, validateBody(loginSchema), loginController);
+authRouter.post('/passkeys/autenticacion/opciones', loginRateLimit, passkeyAuthenticationOptionsController);
+authRouter.post(
+  '/passkeys/autenticacion/verificar',
+  loginRateLimit,
+  validateBody(passkeyAuthenticationSchema),
+  authenticatePasskeyController
+);
 authRouter.post('/refresh', refreshRateLimit, refreshController);
 authRouter.post('/logout', refreshRateLimit, logoutController);
 authRouter.post(
@@ -34,6 +55,20 @@ authRouter.post(
   acceptInvitationController
 );
 authRouter.get('/me', authMiddleware, meController);
+authRouter.post('/contexto', authMiddleware, validateBody(selectContextSchema), selectContextController);
+authRouter.get('/passkeys', authMiddleware, listPasskeysController);
+authRouter.post(
+  '/passkeys/registro/opciones',
+  authMiddleware,
+  passkeyRegistrationOptionsController
+);
+authRouter.post(
+  '/passkeys/registro/verificar',
+  authMiddleware,
+  validateBody(passkeyRegistrationSchema),
+  registerPasskeyController
+);
+authRouter.delete('/passkeys/:id', authMiddleware, removePasskeyController);
 authRouter.patch(
   '/password',
   authMiddleware,

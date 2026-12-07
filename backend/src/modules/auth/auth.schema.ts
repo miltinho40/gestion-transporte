@@ -28,6 +28,22 @@ export const changePasswordSchema = z
     path: ['new_password']
   });
 
+export const passkeyRegistrationSchema = z.object({
+  challenge_id: z.string().uuid(),
+  nombre: z.string().trim().min(1).max(80).default('Passkey'),
+  response: z.unknown()
+});
+
+export const passkeyAuthenticationSchema = z.object({
+  challenge_id: z.string().uuid(),
+  propietario_id: idSchema.optional(),
+  response: z.unknown()
+});
+
+export const selectContextSchema = z.object({ propietario_id: idSchema });
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type PasskeyRegistrationInput = z.infer<typeof passkeyRegistrationSchema>;
+export type PasskeyAuthenticationInput = z.infer<typeof passkeyAuthenticationSchema>;

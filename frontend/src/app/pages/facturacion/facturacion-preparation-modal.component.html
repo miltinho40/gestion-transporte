@@ -28,6 +28,12 @@
           @if (error()) {
             <div class="alert alert-danger" role="alert">{{ error() }}</div>
           }
+          @if (editingClosed()) {
+            <div class="alert alert-info py-2" role="status">
+              Al guardar, esta factura volverá a <strong>En preparación</strong>. Podrás agregar o
+              quitar viajes y cerrarla nuevamente cuando esté lista.
+            </div>
+          }
           <dl class="billing-totals mb-3" aria-live="polite" [attr.aria-busy]="calculating()">
             <div class="billing-total-neutral">
               <dt>Viajes</dt>
@@ -167,6 +173,78 @@
             <div class="alert alert-info py-2" [appAutoDismissAlert]="billingMessage()">
               {{ billingMessage() }}
             </div>
+          }
+          @if (draftId) {
+            <section class="billing-available mb-3" aria-labelledby="billing-available-title">
+              <div class="billing-available-heading">
+                <div>
+                  <h3 id="billing-available-title" class="h6 mb-0">Agregar viajes</h3>
+                  <span class="small text-secondary">
+                    {{ availableTotal() }} disponibles para este destinatario
+                  </span>
+                </div>
+                <input
+                  class="form-control form-control-sm"
+                  type="search"
+                  aria-label="Buscar viajes disponibles"
+                  placeholder="Buscar por cliente, ruta, placa o guía"
+                  [(ngModel)]="availableSearch"
+                  (ngModelChange)="searchAvailableTrips()"
+                  [disabled]="busy()"
+                />
+              </div>
+              @if (availableLoading()) {
+                <p class="small text-secondary mb-0" role="status">Cargando viajes disponibles…</p>
+              } @else {
+                <div class="table-responsive billing-available-table-wrap">
+                  <table class="table table-sm align-middle mb-0 billing-available-table">
+                    <thead>
+                      <tr>
+                        <th>Fecha</th>
+                        <th>Cliente</th>
+                        <th>Ruta</th>
+                        <th>Guía</th>
+                        <th class="text-end">Precio</th>
+                        <th><span class="visually-hidden">Agregar viaje</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (trip of availableTrips(); track key(trip)) {
+                        <tr>
+                          <td class="text-nowrap">{{ trip.fecha.slice(0, 10) }}</td>
+                          <td>{{ trip.cliente }}</td>
+                          <td>{{ trip.ruta }} @if (trip.retorno) { <app-trip-return-badge /> }</td>
+                          <td>{{ shortGuides(trip) }}</td>
+                          <td class="text-end text-nowrap">$ {{ money(trip.precio) }}</td>
+                          <td class="text-end">
+                            <button
+                              type="button"
+                              class="btn btn-outline-primary btn-sm"
+                              [attr.aria-label]="'Agregar viaje ' + trip.id + ' a la factura'"
+                              [disabled]="busy()"
+                              (click)="addBillingTrip(trip)"
+                            >
+                              <svg lucidePlus size="16"></svg> Agregar
+                            </button>
+                          </td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="6" class="text-center text-secondary">
+                            No hay viajes disponibles con este filtro.
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+              @if (availableTotal() > 100) {
+                <p class="small text-secondary mb-0 mt-2">
+                  Se muestran los primeros 100 resultados. Usa la búsqueda para encontrar otro viaje.
+                </p>
+              }
+            </section>
           }
           <div class="table-responsive">
             <table class="table table-sm align-middle billing-modal-trips">
@@ -315,7 +393,7 @@
             [disabled]="busy() || calculating() || !preview()"
             (click)="saveBilling(false)"
           >
-            <svg lucideSave size="16"></svg> {{ editingClosed() ? 'Guardar cambios' : 'Guardar en preparación' }}
+            <svg lucideSave size="16"></svg> Guardar en preparación
           </button>
           @if (!editingClosed()) {
           <button

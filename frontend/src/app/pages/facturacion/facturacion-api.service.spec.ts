@@ -32,6 +32,7 @@ describe('FacturacionApiService', () => {
         page: 2,
         limit: 50,
         solo_propios: false,
+        destinatario_id: '9',
         cliente_ids: '1,2',
         vehiculo_ids: '',
         semanas: '45,46'
@@ -43,6 +44,7 @@ describe('FacturacionApiService', () => {
     expect(request.request.params.get('cliente_ids')).toBe('1,2');
     expect(request.request.params.get('semanas')).toBe('45,46');
     expect(request.request.params.get('solo_propios')).toBe('false');
+    expect(request.request.params.get('destinatario_id')).toBe('9');
     request.flush({ items: [], total: 0 });
   });
 
@@ -79,7 +81,7 @@ describe('FacturacionApiService', () => {
     expect(request.request.body).toEqual(payment);
     request.flush({});
   });
-  it('editar factura cerrada envía versión y montos confirmados sin reabrirla', () => {
+  it('editar factura cerrada envía versión e importes para devolverla a preparación', () => {
     const amounts = { neto_confirmado: 940, total_facturar_confirmado: 1000 };
     api.updateInvoice('9', { ...payload, numero: 'FAC-9' }, 4, amounts).subscribe();
     const request = http.expectOne((req) => req.url.endsWith('/facturacion/9'));

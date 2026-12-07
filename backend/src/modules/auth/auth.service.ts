@@ -59,6 +59,52 @@ const getUsuarioConAccesos = async (usuarioId: bigint) => {
   });
 };
 
+export const loginVerifiedUser = async (
+  usuarioId: bigint,
+  propietarioId: string | undefined,
+  context?: LoginContext
+) => {
+  const usuario = await getUsuarioConAccesos(usuarioId);
+  if (!usuario?.activo) throw new AppError('Usuario no disponible', 401);
+  if (!usuario.es_super_admin && usuario.usuarios_propietarios.length === 0)
+    throw new AppError('Usuario sin propietarios asignados', 403);
+  const acceso = resolveAcceso(usuario, propietarioId);
+  const { session, token: refreshToken } = await createUserSession({
+    usuarioId: usuario.id,
+    propietarioId: acceso?.propietario_id,
+    ip: context?.clientIp,
+    userAgent: context?.userAgent
+  });
+  return {
+    ...buildAuthResponse(usuario, acceso, session.id),
+    refresh_token: refreshToken
+  };
+};
+
+export const selectSessionContext = async (
+  usuarioId: string,
+  sessionId: string,
+  propietarioId: string
+) => {
+  const userId = parseId(usuarioId);
+  const usuario = await getUsuarioConAccesos(userId);
+  if (!usuario?.activo) throw new AppError('Usuario no disponible', 401);
+  const acceso = resolveAcceso(usuario, propietarioId);
+  if (!acceso) throw new AppError('Propietario no disponible', 403);
+  const now = new Date();
+  const updated = await prisma.sesionUsuario.updateMany({
+    where: {
+      id: sessionId,
+      usuario_id: userId,
+      revocada_en: null,
+      expira_en: { gt: now }
+    },
+    data: { propietario_id: acceso.propietario_id, ultimo_uso_en: now }
+  });
+  if (updated.count !== 1) throw new AppError('La sesion ya no esta disponible', 401);
+  return buildAuthResponse(usuario, acceso, sessionId);
+};
+
 type UsuarioConAccesos = NonNullable<Awaited<ReturnType<typeof getUsuarioConAccesos>>>;
 type AccesoPropietario = UsuarioConAccesos['usuarios_propietarios'][number];
 

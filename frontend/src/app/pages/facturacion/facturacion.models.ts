@@ -80,6 +80,7 @@ export interface TripListFilters {
   page: number;
   limit: number;
   solo_propios: boolean;
+  destinatario_id?: string;
   cliente_ids: string;
   vehiculo_ids: string;
   semanas: string;

@@ -14,15 +14,17 @@
     }
 
     <form [formGroup]="form" (ngSubmit)="submit()" class="vstack gap-3" autocomplete="on">
-      <div>
-        <label class="form-label" for="email">Email</label>
-        <input id="email" name="username" class="form-control" type="email" formControlName="email" autocomplete="username" autocapitalize="none" spellcheck="false" />
-      </div>
+      @if (!passkeyPending()) {
+        <div>
+          <label class="form-label" for="email">Email</label>
+          <input id="email" name="username" class="form-control" type="email" formControlName="email" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" />
+        </div>
 
-      <div>
-        <label class="form-label" for="password">Clave</label>
-        <input id="password" name="password" class="form-control" type="password" formControlName="password" autocomplete="current-password" />
-      </div>
+        <div>
+          <label class="form-label" for="password">Clave</label>
+          <input id="password" name="password" class="form-control" type="password" formControlName="password" autocomplete="current-password" />
+        </div>
+      }
 
       @if (needsOwner()) {
         <div>
@@ -37,7 +39,7 @@
         </div>
       }
 
-      <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-2">
+      <button type="submit" class="btn btn-primary d-inline-flex align-items-center justify-content-center gap-2" [disabled]="loading()">
         <svg lucideLogIn size="18"></svg>
         @if (loading()) {
           Entrando...
@@ -47,6 +49,14 @@
           Entrar
         }
       </button>
+
+      @if (passkeySupported && !passkeyPending()) {
+        <div class="login-divider"><span>o</span></div>
+        <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-2" [disabled]="loading()" (click)="loginWithPasskey()">
+          <svg lucideFingerprint size="19"></svg>
+          Ingresar con huella o passkey
+        </button>
+      }
     </form>
   </section>
 </main>

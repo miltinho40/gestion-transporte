@@ -67,6 +67,14 @@ export class AuthService {
       );
   }
 
+  selectContext(propietarioId: string) {
+    return this.http
+      .post<LoginResponse>(`${API_BASE_URL}/auth/contexto`, {
+        propietario_id: propietarioId
+      })
+      .pipe(tap((response) => this.setSession(response)));
+  }
+
   setSession(response: LoginResponse) {
     const session: SessionState = {
       token: response.token,

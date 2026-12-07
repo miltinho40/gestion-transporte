@@ -408,7 +408,7 @@ export class FacturacionPageComponent {
     this.billingInvoice.set(null);
     this.selected.set([]);
     this.success.set(
-      editedClosed ? 'Factura actualizada.' : closed ? 'Factura cerrada. Ya puedes registrar abonos.' : 'Factura guardada en preparación.'
+      editedClosed ? 'Factura modificada y devuelta a preparación.' : closed ? 'Factura cerrada. Ya puedes registrar abonos.' : 'Factura guardada en preparación.'
     );
     this.tab = 'facturas';
     this.loadInvoices();

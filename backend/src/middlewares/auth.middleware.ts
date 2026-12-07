@@ -60,7 +60,8 @@ export const authMiddleware = async (req: Request, _res: Response, next: NextFun
   }
 
   const isPasswordSetupRoute =
-    req.baseUrl.endsWith('/auth') && (req.path === '/me' || req.path === '/password');
+    req.baseUrl.endsWith('/auth') &&
+    (req.path === '/me' || req.path === '/password' || req.path === '/contexto');
 
   if (usuario.requiere_password && !isPasswordSetupRoute) {
     throw new AppError('Debes cambiar la clave temporal antes de continuar', 403);
