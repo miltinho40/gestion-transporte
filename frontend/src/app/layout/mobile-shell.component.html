@@ -7,6 +7,10 @@
         <span>{{ auth.contexto()?.propietario_nombre ?? 'Superadmin' }}</span>
       </div>
     </div>
+    <a class="icon-button" routerLink="/app/cambiar-clave" fragment="passkeys"
+      aria-label="Registrar dispositivo" title="Registrar dispositivo">
+      <svg lucideFingerprint size="20"></svg>
+    </a>
     <button type="button" class="icon-button" aria-label="Salir" (click)="logout()">
       <svg lucideLogOut size="20"></svg>
     </button>

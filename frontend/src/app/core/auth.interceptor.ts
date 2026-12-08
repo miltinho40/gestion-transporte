@@ -19,7 +19,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(authenticatedRequest).pipe(
     catchError((error: unknown) => {
-      const isAuthEndpoint = /\/auth\/(login|refresh|logout)$/.test(req.url);
+      const isAuthEndpoint = /\/auth\/(?:login|refresh|logout|passkeys\/autenticacion\/(?:opciones|verificar))$/.test(req.url);
       if (
         !(error instanceof HttpErrorResponse) ||
         error.status !== 401 ||

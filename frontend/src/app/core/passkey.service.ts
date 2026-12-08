@@ -32,6 +32,22 @@ export class PasskeyService {
     return browserSupportsWebAuthn();
   }
 
+  shouldOfferRegistration(userId: string) {
+    try {
+      return this.supported() && !localStorage.getItem(`passkey-inline-offer:${userId}`);
+    } catch {
+      return false;
+    }
+  }
+
+  dismissRegistrationOffer(userId: string) {
+    try {
+      localStorage.setItem(`passkey-inline-offer:${userId}`, '1');
+    } catch {
+      // Storage may be unavailable in private browsing.
+    }
+  }
+
   list() {
     return this.api.get<PasskeyRecord[]>('/auth/passkeys');
   }

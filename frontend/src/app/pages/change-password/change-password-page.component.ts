@@ -58,18 +58,34 @@ export class ChangePasswordPageComponent implements OnInit {
     this.passkeyLoading.set(true);
     try {
       await this.passkeyService.register(nombre);
+      const user = this.auth.usuario();
+      if (user) this.passkeyService.dismissRegistrationOffer(String(user.id));
       this.message.set('Passkey registrada correctamente.');
       this.loadPasskeys();
     } catch (err: any) {
-      const cancelled = err?.name === 'NotAllowedError' || err?.name === 'AbortError';
-      this.error.set(
-        cancelled
-          ? 'Se cancelo el registro de la passkey.'
-          : err?.error?.message ?? 'No se pudo registrar la passkey.'
-      );
+      this.error.set(this.registrationError(err));
     } finally {
       this.passkeyLoading.set(false);
     }
+  }
+
+  private registrationError(err: { name?: string; code?: string; error?: { message?: string } }) {
+    if (err?.error?.message) return err.error.message;
+    switch (err?.code) {
+      case 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED':
+        return 'Ya hay una passkey de esta cuenta en el gestor de credenciales que elegiste.';
+      case 'ERROR_INVALID_DOMAIN':
+      case 'ERROR_INVALID_RP_ID':
+        return `El navegador rechazó el dominio configurado para las passkeys (${err.code}).`;
+      case 'ERROR_AUTHENTICATOR_MISSING_DISCOVERABLE_CREDENTIAL_SUPPORT':
+      case 'ERROR_AUTHENTICATOR_MISSING_USER_VERIFICATION_SUPPORT':
+        return 'El gestor seleccionado no admite el registro requerido. Verifica que el teléfono tenga bloqueo de pantalla y un gestor de passkeys habilitado.';
+    }
+    if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') {
+      return `El navegador no completó el registro (${err.name}). Revisa el bloqueo de pantalla y el gestor de passkeys, y prueba desde el navegador del teléfono.`;
+    }
+    const reason = err?.code ?? err?.name;
+    return reason ? `No se pudo registrar la passkey (${reason}).` : 'No se pudo registrar la passkey.';
   }
 
   removePasskey(passkey: PasskeyRecord) {

@@ -29,6 +29,7 @@ export class LoginPageComponent {
   readonly error = signal<string | null>(null);
   readonly propietarios = signal<PropietarioAcceso[]>([]);
   readonly passkeyPending = signal(false);
+  readonly passkeyOffer = signal<string | null>(null);
   readonly passkeySupported = this.passkeys.supported();
   readonly needsOwner = computed(() => this.propietarios().length > 0);
 
@@ -83,6 +84,12 @@ export class LoginPageComponent {
             return;
           }
 
+          const userId = String(response.usuario.id);
+          if (this.passkeys.shouldOfferRegistration(userId)) {
+            this.form.controls.password.reset();
+            this.passkeyOffer.set(userId);
+            return;
+          }
           void this.router.navigate([this.startRoute()]);
           return;
         }
@@ -102,6 +109,33 @@ export class LoginPageComponent {
     });
   }
 
+  async registerFromOffer() {
+    if (!this.passkeyOffer() || this.loading()) return;
+    this.error.set(null);
+    this.loading.set(true);
+    try {
+      await this.passkeys.register('Mi dispositivo');
+    } catch (err: any) {
+      if (err?.code !== 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') {
+        const reason = err?.code ?? err?.name;
+        this.error.set(err?.error?.message ?? (reason
+          ? `No se pudo activar la passkey (${reason}).`
+          : 'No se pudo activar la passkey.'));
+        return;
+      }
+    } finally {
+      this.loading.set(false);
+    }
+    this.continueFromOffer();
+  }
+
+  continueFromOffer() {
+    const userId = this.passkeyOffer();
+    if (!userId || this.loading()) return;
+    this.passkeys.dismissRegistrationOffer(userId);
+    void this.router.navigate([this.startRoute()]);
+  }
+
   async loginWithPasskey() {
     this.error.set(null);
     this.loading.set(true);
@@ -109,6 +143,7 @@ export class LoginPageComponent {
     try {
       const response = await this.passkeys.authenticate();
       this.auth.setSession(response);
+      this.passkeys.dismissRegistrationOffer(String(response.usuario.id));
 
       if (response.contexto || response.usuario.es_super_admin) {
         if (response.usuario.requiere_password) {

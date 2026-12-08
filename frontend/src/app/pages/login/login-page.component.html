@@ -13,6 +13,19 @@
       <div class="alert alert-danger py-2">{{ error() }}</div>
     }
 
+    @if (passkeyOffer()) {
+      <section class="vstack gap-3" aria-labelledby="passkey-offer-title">
+        <h2 id="passkey-offer-title" class="h5 mb-0">¿Activar el acceso con huella o PIN?</h2>
+        <button type="button" class="btn btn-primary d-inline-flex align-items-center justify-content-center gap-2"
+          [disabled]="loading()" (click)="registerFromOffer()">
+          <svg lucideFingerprint size="19"></svg>
+          {{ loading() ? 'Registrando…' : 'Activar' }}
+        </button>
+        <button type="button" class="btn btn-outline-secondary" [disabled]="loading()" (click)="continueFromOffer()">
+          Ahora no
+        </button>
+      </section>
+    } @else {
     <form [formGroup]="form" (ngSubmit)="submit()" class="vstack gap-3" autocomplete="on">
       @if (!passkeyPending()) {
         <div>
@@ -58,5 +71,6 @@
         </button>
       }
     </form>
+    }
   </section>
 </main>
