@@ -188,6 +188,7 @@ export class FacturacionPageComponent {
                     cliente_id: v.cliente_id,
                     cliente: v.cliente.nombre,
                     fecha: v.fecha_salida,
+                    fecha_entrega: v.fecha_llegada ?? null,
                     placa: v.vehiculo?.placa ?? null,
                     ruta: `${v.tarifa_ruta.ruta.origen} - ${v.tarifa_ruta.ruta.destino}`,
                     destino: v.tarifa_ruta.ruta.destino,

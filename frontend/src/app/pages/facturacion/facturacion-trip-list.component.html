@@ -89,7 +89,7 @@
           />
         </th>
         <th>Sem.</th>
-        <th>Fecha</th>
+        <th>Fecha de entrega</th>
         <th>Origen</th>
         <th>Placa</th>
         <th>Cliente</th>
@@ -102,7 +102,7 @@
     </thead>
     <tbody>
       @for (t of trips(); track key(t)) {
-        <tr [attr.data-trip-key]="key(t)" [class.billing-week-blue]="week(t.fecha) % 2 === 1">
+        <tr [attr.data-trip-key]="key(t)" [class.billing-week-blue]="(week(t.fecha_entrega) ?? 0) % 2 === 1">
           <td>
             <input
               type="checkbox"
@@ -111,8 +111,8 @@
               (change)="toggled.emit(t)"
             />
           </td>
-          <td>{{ week(t.fecha) }}</td>
-          <td class="text-nowrap">{{ t.fecha.slice(0, 10) }}</td>
+          <td>{{ week(t.fecha_entrega) ?? '-' }}</td>
+          <td class="text-nowrap">{{ t.fecha_entrega?.slice(0, 10) ?? '-' }}</td>
           <td>{{ t.tipo === 'propio' ? 'Propio' : 'Proveedor' }}</td>
           <td class="text-nowrap">{{ t.placa || '—' }}</td>
           <td>{{ t.cliente }}</td>

@@ -76,7 +76,7 @@
                   </tr>
                   @for (row of group.rows; track key(row.trip)) {
                     <tr>
-                      <td>{{ week(row.trip.fecha) }}</td>
+                      <td>{{ week(row.trip.fecha_entrega) ?? '-' }}</td>
                       <td>{{ row.amounts.cliente_nombre }}</td>
                       <td>{{ row.amounts.ruta }} @if (row.trip.retorno) { <app-trip-return-badge /> }</td>
                       <td class="text-end text-nowrap">$ {{ money(row.amounts.precio) }}</td>

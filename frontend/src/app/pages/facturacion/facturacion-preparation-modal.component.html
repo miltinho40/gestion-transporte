@@ -200,7 +200,7 @@
                   <table class="table table-sm align-middle mb-0 billing-available-table">
                     <thead>
                       <tr>
-                        <th>Fecha</th>
+                        <th>Fecha de entrega</th>
                         <th>Cliente</th>
                         <th>Ruta</th>
                         <th>Guía</th>
@@ -211,7 +211,7 @@
                     <tbody>
                       @for (trip of availableTrips(); track key(trip)) {
                         <tr>
-                          <td class="text-nowrap">{{ trip.fecha.slice(0, 10) }}</td>
+                          <td class="text-nowrap">{{ trip.fecha_entrega?.slice(0, 10) ?? '-' }}</td>
                           <td>{{ trip.cliente }}</td>
                           <td>{{ trip.ruta }} @if (trip.retorno) { <app-trip-return-badge /> }</td>
                           <td>{{ shortGuides(trip) }}</td>
@@ -272,7 +272,7 @@
                     />
                   </th>
                   <th>Sem.</th>
-                  <th>Fecha</th>
+                  <th>Fecha de entrega</th>
                   <th>Cliente</th>
                   <th>Ruta</th>
                   <th>Guía</th>
@@ -314,8 +314,8 @@
                           (change)="toggleCopy(row.trip)"
                         />
                       </td>
-                      <td>{{ week(row.trip.fecha) }}</td>
-                      <td class="text-nowrap">{{ row.trip.fecha.slice(0, 10) }}</td>
+                      <td>{{ week(row.trip.fecha_entrega) ?? '-' }}</td>
+                      <td class="text-nowrap">{{ row.trip.fecha_entrega?.slice(0, 10) ?? '-' }}</td>
                       <td>{{ row.trip.cliente }}</td>
                       <td>{{ row.trip.ruta }} @if (row.trip.retorno) { <app-trip-return-badge /> }</td>
                       <td class="billing-guide" [title]="guides(row.trip)">

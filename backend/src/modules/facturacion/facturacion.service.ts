@@ -253,6 +253,7 @@ export const listViajesFacturacion = async (
       cliente_id: v.cliente_id,
       cliente: v.cliente.nombre,
       fecha: v.fecha_salida,
+      fecha_entrega: v.fecha_llegada,
       placa: v.placa,
       guias: v.numeros_guia_remision,
       retorno: 'retorno' in v ? v.retorno : false,
@@ -270,7 +271,8 @@ export const listViajesFacturacion = async (
     .filter(
       (v) => !filters.destinatario_id || String(v.destinatario_id) === filters.destinatario_id
     )
-    .filter((v) => !filters.semanas.length || filters.semanas.includes(semanaFacturacion(v.fecha)))
+    .filter((v) => !filters.semanas.length ||
+      (v.fecha_entrega !== null && filters.semanas.includes(semanaFacturacion(v.fecha_entrega))))
     .filter(
       (v) =>
         !filters.search ||
@@ -278,7 +280,9 @@ export const listViajesFacturacion = async (
           .toLocaleLowerCase()
           .includes(filters.search.toLocaleLowerCase())
     )
-    .sort((a, b) => b.fecha.getTime() - a.fecha.getTime() || Number(b.id - a.id));
+    .sort((a, b) =>
+      (b.fecha_entrega?.getTime() ?? 0) - (a.fecha_entrega?.getTime() ?? 0) ||
+      Number(b.id - a.id));
   return {
     items: rows.slice((filters.page - 1) * filters.limit, filters.page * filters.limit),
     total: rows.length,
@@ -435,6 +439,7 @@ export const getFactura = async (owner: bigint, id: bigint) => {
       cliente_id: v.cliente_id,
       cliente: v.cliente.nombre,
       fecha: v.fecha_salida,
+      fecha_entrega: v.fecha_llegada,
       placa: 'vehiculo' in v ? v.vehiculo.placa : null,
       ruta: d.ruta,
       destino: rutaDeTarifa(v.tarifa_ruta).destino,

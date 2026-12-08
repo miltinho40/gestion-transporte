@@ -26,7 +26,8 @@ const groupKey = (trip: Trip) =>
     : `proveedor:${trip.proveedor_id ?? trip.proveedor}`;
 export const modalidadName = (value: ModalidadComision) =>
   value === 'EN_FACTURA' ? 'Descontar en factura' : 'Descontar al pagar';
-export const week = (fecha: string) => {
+export const week = (fecha?: string | null) => {
+  if (!fecha) return null;
   const date = new Date(fecha.slice(0, 10) + 'T00:00:00Z');
   date.setUTCDate(date.getUTCDate() + 4 - (date.getUTCDay() || 7));
   return Math.ceil(((date.getTime() - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
@@ -42,7 +43,7 @@ export const orderedBillingRows = (trips: Trip[]) =>
       (a, b) =>
         a.trip.tipo.localeCompare(b.trip.tipo) ||
         groupName(a.trip).localeCompare(groupName(b.trip), 'es') ||
-        b.trip.fecha.localeCompare(a.trip.fecha) ||
+        (b.trip.fecha_entrega ?? '').localeCompare(a.trip.fecha_entrega ?? '') ||
         b.trip.id.localeCompare(a.trip.id, undefined, { numeric: true })
     );
 export const preparationGroups = (trips: Trip[], preview: Preview | null): BillingGroup[] => {

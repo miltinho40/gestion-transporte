@@ -69,6 +69,20 @@ export class ProveedorViajeEditorModalComponent implements OnInit, OnChanges {
   readonly editingRow = signal<ViajeProveedorRow | null>(null);
 
   readonly clienteInput = signal('');
+  readonly activeCatalog = signal<'cliente' | 'proveedor' | 'tarifa' | null>(null);
+
+  catalogOptions<T>(items: T[], label: (item: T) => string, query: string) {
+    const normalize = (value: string) =>
+      value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+    const search = normalize(query);
+    if (items.some((item) => normalize(label(item)) === search)) return items.slice(0, 30);
+    return items.filter((item) => normalize(label(item)).includes(search)).slice(0, 30);
+  }
+
+  closeCatalog(event: FocusEvent) {
+    const container = event.currentTarget as HTMLElement;
+    if (!container.contains(event.relatedTarget as Node | null)) this.activeCatalog.set(null);
+  }
 
   readonly proveedorInput = signal('');
 

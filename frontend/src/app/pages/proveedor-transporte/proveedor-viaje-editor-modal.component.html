@@ -2,7 +2,7 @@
   <div class="modal d-block" tabindex="-1" role="dialog">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
       <div class="modal-content border-0 shadow">
-        <form [formGroup]="form" (ngSubmit)="save()">
+        <form [formGroup]="form" (ngSubmit)="save()" autocomplete="off">
           <div class="modal-header">
             <div>
               <h2 class="modal-title h5 mb-0">
@@ -34,21 +34,32 @@
             <div class="row g-3">
               <div class="col-md-4">
                 <label class="form-label" for="cliente_id">Cliente</label>
+                <div class="catalog-combobox" (focusout)="closeCatalog($event)">
                 <input
                   id="cliente_id"
                   class="form-control"
                   type="search"
-                  list="proveedor-transporte-clientes"
+                  autocomplete="off"
+                  (focus)="activeCatalog.set('cliente')"
+                  (keydown.escape)="activeCatalog.set(null)"
+                  [attr.aria-expanded]="activeCatalog() === 'cliente'"
                   placeholder="Buscar cliente o RUC"
                   [ngModel]="clienteInput()"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setClienteInput($event)"
                 />
-                <datalist id="proveedor-transporte-clientes">
-                  @for (cliente of clientes(); track cliente.id) {
-                    <option [value]="clienteLabel(cliente)"></option>
+                @if (activeCatalog() === 'cliente') {
+                  <div class="catalog-options shadow-sm">
+                  @for (option of catalogOptions(clientes(), clienteLabel, clienteInput()); track option.id) {
+                    <button type="button" class="catalog-option" (click)="setClienteInput(clienteLabel(option)); activeCatalog.set(null)">
+                      {{ clienteLabel(option) }}
+                    </button>
+                  } @empty {
+                    <span class="catalog-empty">Sin coincidencias</span>
                   }
-                </datalist>
+                  </div>
+                }
+                </div>
               </div>
               <div class="col-md-4">
                 <app-facturar-a-field
@@ -60,39 +71,61 @@
               </div>
               <div class="col-md-4">
                 <label class="form-label" for="proveedor_id">Proveedor</label>
+                <div class="catalog-combobox" (focusout)="closeCatalog($event)">
                 <input
                   id="proveedor_id"
                   class="form-control"
                   type="search"
-                  list="proveedor-transporte-proveedores"
+                  autocomplete="off"
+                  (focus)="activeCatalog.set('proveedor')"
+                  (keydown.escape)="activeCatalog.set(null)"
+                  [attr.aria-expanded]="activeCatalog() === 'proveedor'"
                   placeholder="Buscar proveedor o RUC"
                   [ngModel]="proveedorInput()"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setProveedorInput($event)"
                 />
-                <datalist id="proveedor-transporte-proveedores">
-                  @for (proveedor of proveedores(); track proveedor.id) {
-                    <option [value]="proveedorLabel(proveedor)"></option>
+                @if (activeCatalog() === 'proveedor') {
+                  <div class="catalog-options shadow-sm">
+                  @for (option of catalogOptions(proveedores(), proveedorLabel, proveedorInput()); track option.id) {
+                    <button type="button" class="catalog-option" (click)="setProveedorInput(proveedorLabel(option)); activeCatalog.set(null)">
+                      {{ proveedorLabel(option) }}
+                    </button>
+                  } @empty {
+                    <span class="catalog-empty">Sin coincidencias</span>
                   }
-                </datalist>
+                  </div>
+                }
+                </div>
               </div>
               <div class="col-md-4">
                 <label class="form-label" for="tarifa_ruta_id">Tarifa ruta</label>
+                <div class="catalog-combobox" (focusout)="closeCatalog($event)">
                 <input
                   id="tarifa_ruta_id"
                   class="form-control"
                   type="search"
-                  list="proveedor-transporte-tarifas"
+                  autocomplete="off"
+                  (focus)="activeCatalog.set('tarifa')"
+                  (keydown.escape)="activeCatalog.set(null)"
+                  [attr.aria-expanded]="activeCatalog() === 'tarifa'"
                   placeholder="Buscar ruta, carga o precio"
                   [ngModel]="tarifaInput()"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setTarifaInput($event)"
                 />
-                <datalist id="proveedor-transporte-tarifas">
-                  @for (tarifa of tarifasRuta(); track tarifa.id) {
-                    <option [value]="tarifaLabel(tarifa)"></option>
+                @if (activeCatalog() === 'tarifa') {
+                  <div class="catalog-options shadow-sm">
+                  @for (option of catalogOptions(tarifasRuta(), tarifaLabel, tarifaInput()); track option.id) {
+                    <button type="button" class="catalog-option" (click)="setTarifaInput(tarifaLabel(option)); activeCatalog.set(null)">
+                      {{ tarifaLabel(option) }}
+                    </button>
+                  } @empty {
+                    <span class="catalog-empty">Sin coincidencias</span>
                   }
-                </datalist>
+                  </div>
+                }
+                </div>
               </div>
               <div class="col-md-3">
                 <label class="form-label" for="fecha_salida">Fecha salida</label>
