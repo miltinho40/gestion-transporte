@@ -39,7 +39,7 @@ try {
     await page.goto(base + (mobile ? '/movil/viajes' : '/app/facturacion'));
     await page.locator('#password').waitFor();
     assert.ok(new URL(page.url()).pathname === '/login');
-    assert.equal(await page.locator('#email').getAttribute('autocomplete'), 'username');
+    assert.equal(await page.locator('#email').getAttribute('autocomplete'), 'username webauthn');
     assert.equal(await page.locator('#password').getAttribute('autocomplete'), 'current-password');
     assert.equal(await page.getByRole('button', { name: 'Entrar', exact: true }).count(), 1);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Login sin desbordamiento horizontal');
