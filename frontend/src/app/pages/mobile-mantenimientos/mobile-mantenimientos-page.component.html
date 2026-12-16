@@ -49,6 +49,7 @@
         <div class="card-top">
           <div>
             <span class="date-pill">{{ dateOnly(row.fecha_mantenimiento) }}</span>
+            <span class="date-pill">Sem. {{ week(row.fecha_mantenimiento) ?? '-' }}</span>
             <h2>{{ vehiculoLabel(row) }}</h2>
             <p>{{ tipoLabel(row) }}</p>
           </div>

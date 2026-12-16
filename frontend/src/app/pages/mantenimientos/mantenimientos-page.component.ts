@@ -13,7 +13,7 @@ import {
 } from '@lucide/angular';
 import { Subscription, forkJoin } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { formatDateOnly } from '../../core/date-only';
+import { formatDateOnly, isoWeekNumber } from '../../core/date-only';
 import { isPaginatedResponse, PaginatedResponse, PaginationMeta } from '../../core/pagination';
 import { AutoDismissAlertDirective } from '../../shared/auto-dismiss-alert.directive';
 import { DialogService } from '../../shared/dialog.service';
@@ -128,6 +128,7 @@ const addDaysInput = (dateInput: string, days: number) => {
   templateUrl: './mantenimientos-page.component.html'
 })
 export class MantenimientosPageComponent implements OnDestroy {
+  readonly week = isoWeekNumber;
   private readonly api = inject(ApiService);
   private readonly dialog = inject(DialogService);
   private readonly fb = inject(FormBuilder);

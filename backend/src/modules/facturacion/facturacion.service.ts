@@ -384,19 +384,38 @@ export const listFacturas = async (owner: bigint, query: ListadoFacturasInput) =
         }
       : {})
   };
-  const [items, total] = await Promise.all([
-    prisma.facturaTransporte.findMany({
-      where,
-      include,
-      orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
-      skip: (query.page - 1) * 25,
-      take: 25
-    }),
+  // Rank by payment status before pagination; partial payments remain pending.
+  const [orderedIds, total] = await Promise.all([
+    prisma.$queryRaw<{ id: bigint }[]>(Prisma.sql`
+      SELECT f.id FROM facturas_transporte f
+      JOIN clientes c ON c.id = f.destinatario_id
+      LEFT JOIN (
+        SELECT factura_id, SUM(monto) AS recibido
+        FROM abonos_facturas_transporte GROUP BY factura_id
+      ) a ON a.factura_id = f.id
+      WHERE f.propietario_id = ${owner}
+      ${query.search ? Prisma.sql`AND (f.numero ILIKE ${'%' + query.search + '%'}
+        OR c.nombre ILIKE ${'%' + query.search + '%'})` : Prisma.empty}
+      ORDER BY CASE WHEN f.estado = 'PREPARACION' THEN 0
+        WHEN f.neto > COALESCE(a.recibido, 0) THEN 1 ELSE 2 END,
+        f.fecha DESC, f.id DESC
+      LIMIT 25 OFFSET ${(query.page - 1) * 25}
+    `),
     prisma.facturaTransporte.count({ where })
   ]);
+  const invoices = await prisma.facturaTransporte.findMany({
+    where: { propietario_id: owner, id: { in: orderedIds.map((row) => row.id) } },
+    include
+  });
+  const byId = new Map(invoices.map((invoice) => [invoice.id, invoice]));
+  const items = orderedIds.flatMap(({ id }) => {
+    const invoice = byId.get(id);
+    return invoice ? [invoice] : [];
+  });
   return {
     items: items.map((f) => ({
       ...f,
+      clientes: [...new Set(f.detalles.map((d) => d.cliente_nombre))].sort((a, b) => a.localeCompare(b, 'es')),
       recibido: sum(f.abonos.map((a) => a.monto)),
       saldo: f.neto.minus(sum(f.abonos.map((a) => a.monto)))
     })),

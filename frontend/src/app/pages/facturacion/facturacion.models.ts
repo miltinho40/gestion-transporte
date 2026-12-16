@@ -52,6 +52,7 @@ export interface Preview {
   neto: number;
 }
 export interface Invoice extends Preview {
+  clientes?: string[];
   id: string;
   numero: string | null;
   fecha: string;

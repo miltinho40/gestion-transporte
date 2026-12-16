@@ -48,6 +48,19 @@ describe('Facturación: identificación visual de retornos', () => {
     fixture.componentRef.setInput('initialInvoice', invoice);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('app-trip-return-badge').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('.billing-available')).toBeNull();
+  });
+
+  it('permite anexar seleccionados de la pantalla principal a un borrador sin buscarlos en el modal', () => {
+    const draft: Invoice = { ...invoice, estado: 'PREPARACION' };
+    spyOn(TestBed.inject(FacturacionApiService), 'invoice').and.returnValue(of(draft));
+    const fixture = TestBed.createComponent(FacturacionPreparationModalComponent);
+    fixture.componentRef.setInput('initialInvoice', draft);
+    fixture.componentRef.setInput('initialSelected', [{ ...trip, id: '2' }]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.billingRows().map((t) => t.id)).toEqual(['1', '2']);
+    expect(fixture.nativeElement.querySelector('.billing-available')).toBeNull();
+    expect(fixture.componentInstance.payload().detalles.length).toBe(2);
   });
 
   it('muestra retornos en el detalle de facturas cerradas', () => {

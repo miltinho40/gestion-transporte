@@ -1,3 +1,11 @@
+export const isoWeekNumber = (value?: string | null): number | null => {
+  if (!value) return null;
+  const date = new Date(value.slice(0, 10) + 'T00:00:00Z');
+  if (Number.isNaN(date.getTime())) return null;
+  date.setUTCDate(date.getUTCDate() + 4 - (date.getUTCDay() || 7));
+  return Math.ceil(((date.getTime() - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
+};
+
 export const formatDateOnly = (value: unknown): string => {
   if (value === null || value === undefined || value === '') return '-';
 

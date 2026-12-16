@@ -64,6 +64,7 @@
       <thead>
         <tr>
           <th class="mantenimientos-date-col">Fecha</th>
+          <th>Sem.</th>
           <th class="mantenimientos-vehicle-col">Vehículo</th>
           <th class="mantenimientos-type-col">Tipo</th>
           <th class="mantenimientos-description-col">Descripción</th>
@@ -78,6 +79,7 @@
         @for (row of filteredRows(); track row.id) {
           <tr [class.mantenimiento-row-cancelado]="row.estado === 'cancelado'">
             <td class="mantenimientos-date-col">{{ dateOnly(row.fecha_mantenimiento) }}</td>
+            <td class="text-nowrap">{{ week(row.fecha_mantenimiento) ?? '-' }}</td>
             <td class="mantenimientos-vehicle-col">{{ vehiculoLabel(row.vehiculo) }}</td>
             <td class="mantenimientos-type-col">{{ tipoMantenimientoLabel(row.tipo_mantenimiento) }}</td>
             <td class="mantenimientos-description-col" [title]="row.descripcion || '-'">{{ row.descripcion || '-' }}</td>
@@ -107,7 +109,7 @@
           </tr>
         } @empty {
           <tr>
-            <td colspan="9" class="text-center text-secondary py-4">
+            <td colspan="10" class="text-center text-secondary py-4">
               @if (loading()) {
                 Cargando mantenimientos...
               } @else {

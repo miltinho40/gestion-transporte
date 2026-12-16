@@ -138,6 +138,7 @@
           <th>Fecha</th>
           <th>Número</th>
           <th>Destinatario</th>
+          <th>Clientes</th>
           <th>A facturar</th>
           <th>Neto</th>
           <th>Recibido</th>
@@ -152,6 +153,7 @@
             <td>{{ f.fecha.slice(0, 10) }}</td>
             <td>{{ f.numero || 'Borrador #' + f.id }}</td>
             <td>{{ f.destinatario.nombre }}</td>
+            <td>{{ f.clientes?.join(', ') || '—' }}</td>
             <td>$ {{ money(f.total_facturar) }}</td>
             <td>$ {{ money(f.neto) }}</td>
             <td>$ {{ money(f.recibido) }}</td>
@@ -198,7 +200,7 @@
           </tr>
         } @empty {
           <tr>
-            <td colspan="9" class="text-center text-secondary">Sin facturas registradas.</td>
+            <td colspan="10" class="text-center text-secondary">Sin facturas registradas.</td>
           </tr>
         }
       </tbody>

@@ -10,7 +10,7 @@ import {
 } from '@lucide/angular';
 import { Subscription, forkJoin } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { formatDateOnly } from '../../core/date-only';
+import { formatDateOnly, isoWeekNumber } from '../../core/date-only';
 import { isPaginatedResponse, PaginatedResponse, PaginationMeta } from '../../core/pagination';
 import { AutoDismissAlertDirective } from '../../shared/auto-dismiss-alert.directive';
 import { PaginationControlsComponent } from '../../shared/pagination-controls.component';
@@ -49,6 +49,7 @@ const searchText = (...values: unknown[]) =>
   styleUrl: './mobile-mantenimientos-page.component.scss'
 })
 export class MobileMantenimientosPageComponent implements OnDestroy {
+  readonly week = isoWeekNumber;
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   private readonly sub = new Subscription();

@@ -14,6 +14,7 @@ const trip = (overrides: Partial<Trip> = {}): Trip => ({
   cliente_id: '1',
   cliente: 'Cliente',
   fecha: '2026-11-24',
+  fecha_entrega: '2026-11-24',
   placa: 'OAA1227',
   ruta: 'MACHALA - VINCES',
   destino: 'VINCES',
@@ -56,7 +57,7 @@ describe('Facturación: agrupamiento y selección compartidos', () => {
     const rows = [
       trip({ id: '2', placa: 'OAA1588' }),
       trip({ id: '3' }),
-      trip({ id: '1', fecha: '2026-11-25' })
+      trip({ id: '1', fecha: '2026-11-25', fecha_entrega: '2026-11-25' })
     ];
     const original = [...rows];
     const preview: Preview = {
