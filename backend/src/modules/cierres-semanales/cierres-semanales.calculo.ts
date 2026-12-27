@@ -69,6 +69,12 @@ export const viajeFechaEntrega = (viaje: { fecha_salida: Date; fecha_llegada: Da
 
 export const isSundayDate = (value: Date) => value.getUTCDay() === 0;
 
+export const viajeConComisionDomingo = (viaje: {
+  retorno: boolean;
+  fecha_salida: Date;
+  fecha_llegada: Date | null;
+}) => !viaje.retorno && isSundayDate(viajeFechaEntrega(viaje));
+
 export const buildViajeSemanaWhere = (
   fechaInicio: Date,
   fechaFin: Date

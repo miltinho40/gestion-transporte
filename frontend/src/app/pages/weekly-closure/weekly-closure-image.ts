@@ -183,7 +183,6 @@ export function weeklyReportFileName(cierre: CierreSemanal) {
 export function tipoViajeReporte(viaje: ViajeCierre) {
   const domingo = viajeEntregaDomingo(viaje);
 
-  if (viaje.retorno && domingo) return 'Retorno / Domingo';
   if (viaje.retorno) return 'Retorno';
   if (domingo) return 'Domingo';
 

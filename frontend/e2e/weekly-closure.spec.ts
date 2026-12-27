@@ -61,6 +61,11 @@ test('cierre semanal conserva resumen, orden, exportación y restricciones', asy
   await page.locator('[formControlName="numero_semana"]').fill('25');
   await page.getByRole('button', { name: 'Consultar', exact: true }).click();
   await expect(generate).toBeEnabled();
+  const summaryCards = page.locator(mobile ? '.quick-card' : '.weekly-closure-metric');
+  await expect(summaryCards.filter({ has: page.getByText(mobile ? 'Domingo' : 'Viajes domingo', { exact: true }) }))
+    .toContainText('0 ($ 0.00)');
+  await expect(summaryCards.filter({ has: page.getByText(mobile ? 'Retornos' : 'Viajes retorno', { exact: true }) }))
+    .toContainText('1 ($ 20.00)');
   const activities = mobile
     ? page.locator('.activity-card')
     : page.locator('app-weekly-closure-activity tbody tr');

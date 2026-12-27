@@ -99,11 +99,11 @@ export function totalGastoRetornoRetornos(cierre: CierreSemanal) {
 }
 
 export function cantidadDomingos(cierre: CierreSemanal) {
-  return (cierre.viajes ?? []).filter((viaje) => viajeEntregaDomingo(viaje)).length;
+  return (cierre.viajes ?? []).filter((viaje) => viajeConComisionDomingo(viaje)).length;
 }
 
 export function totalGastoRetornoDomingos(cierre: CierreSemanal) {
-  return totalGastoRetornoViajes(cierre, (viaje) => viajeEntregaDomingo(viaje));
+  return totalGastoRetornoViajes(cierre, (viaje) => viajeConComisionDomingo(viaje));
 }
 
 export function gastosYaGenerados(cierre: CierreSemanal | null) {
@@ -130,6 +130,10 @@ export function isSunday(value: unknown) {
 
 export function viajeEntregaDomingo(viaje: ViajeCierre) {
   return isSunday(viaje.fecha_llegada || viaje.fecha_salida);
+}
+
+export function viajeConComisionDomingo(viaje: ViajeCierre) {
+  return !viaje.retorno && viajeEntregaDomingo(viaje);
 }
 
 export function fechaSemanaViaje(viaje: ViajeCierre) {

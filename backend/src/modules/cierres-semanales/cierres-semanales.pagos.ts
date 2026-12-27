@@ -6,7 +6,7 @@ import {
   zeroMoney,
   addMoney,
   isRetornoGastoViaje,
-  isSundayDate,
+  viajeConComisionDomingo,
   buildViajeSemanaWhere,
   getIsoWeekRange,
   calculateBonificacion,
@@ -153,7 +153,6 @@ export const getPagosSemanalesConductores = async (
     const gastoRetorno = viaje.gastos_viaje
       .filter((gasto) => isRetornoGastoViaje(gasto.tipo_gasto.nombre))
       .reduce((total, gasto) => addMoney(total, gasto.monto), zeroMoney());
-    const fechaEntrega = viaje.fecha_llegada ?? viaje.fecha_salida;
 
     grupo.cantidad_viajes += 1;
     grupo.total_fletes = addMoney(grupo.total_fletes, viaje.precio_flete);
@@ -161,7 +160,7 @@ export const getPagosSemanalesConductores = async (
       grupo.cantidad_retornos += 1;
       grupo.retornos = addMoney(grupo.retornos, gastoRetorno);
     }
-    if (isSundayDate(fechaEntrega)) {
+    if (viajeConComisionDomingo(viaje)) {
       grupo.cantidad_domingos += 1;
       grupo.domingos = addMoney(grupo.domingos, gastoRetorno);
     }

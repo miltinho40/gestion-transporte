@@ -1,7 +1,6 @@
 import {
   toMoney,
-  viajeFechaEntrega,
-  isSundayDate,
+  viajeConComisionDomingo,
   todayUtcDateOnly
 } from './cierres-semanales.calculo.js';
 import { type CierreData } from './cierres-semanales.data.js';
@@ -160,7 +159,7 @@ export const buildCierreAssistant = (cierre: CierreData, revision: CierreRevisio
       );
     }
 
-    if (isSundayDate(viajeFechaEntrega(viaje)) && retornoGasto.lte(0)) {
+    if (viajeConComisionDomingo(viaje) && retornoGasto.lte(0)) {
       alertas.push(
         buildAssistantAlert({
           id: `viaje-${viaje.id}-domingo`,

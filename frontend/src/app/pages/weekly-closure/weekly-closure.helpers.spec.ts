@@ -1,11 +1,12 @@
 import * as cierre from './weekly-closure.helpers';
 import { weeklyClosureFixture, weeklyTripFixture } from './weekly-closure.testing';
+import { tipoViajeReporte } from './weekly-closure-image';
 
 describe('Resumen compartido de cierre semanal', () => {
   it('suma sueldo y bono, sin descontar otra vez retornos y domingos', () => {
     const data = weeklyClosureFixture();
     expect(cierre.totalSueldoBonos(data)).toBe(190);
-    expect(cierre.totalSemanaReporte(data)).toBe(230);
+    expect(cierre.totalSemanaReporte(data)).toBe(210);
     expect(cierre.gananciaSemanal(data)).toBe(256);
   });
 
@@ -30,6 +31,21 @@ describe('Resumen compartido de cierre semanal', () => {
         weeklyTripFixture({ fecha_salida: '2026-06-21', fecha_llegada: null }),
       ),
     ).toBeTrue();
+  });
+
+  it('un retorno entregado domingo cobra solo retorno, sin duplicar la comisión', () => {
+    const retorno = weeklyTripFixture({ retorno: true, fecha_llegada: '2026-06-21', retorno_gastos_viaje: '40.00' });
+    const domingo = weeklyTripFixture({ id: '12', retorno: false, fecha_llegada: '2026-06-21', retorno_gastos_viaje: '20.00' });
+    const data = weeklyClosureFixture({ viajes: [retorno, domingo] });
+    expect(cierre.viajeEntregaDomingo(retorno)).toBeTrue();
+    expect(cierre.viajeConComisionDomingo(retorno)).toBeFalse();
+    expect(tipoViajeReporte(retorno)).toBe('Retorno');
+    expect(tipoViajeReporte(domingo)).toBe('Domingo');
+    expect(cierre.cantidadRetornos(data)).toBe(1);
+    expect(cierre.totalGastoRetornoRetornos(data)).toBe(40);
+    expect(cierre.cantidadDomingos(data)).toBe(1);
+    expect(cierre.totalGastoRetornoDomingos(data)).toBe(20);
+    expect(cierre.totalSemanaReporte(data)).toBe(250);
   });
 
   it('ordena viajes y luego mantenimientos, por fecha en cada grupo', () => {

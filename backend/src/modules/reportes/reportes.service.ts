@@ -7,6 +7,7 @@ import {
   TipoGastoSemanalVehiculo
 } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
+import { viajeConComisionDomingo } from '../cierres-semanales/cierres-semanales.calculo.js';
 import { parseBigIntId } from '../../utils/ids.js';
 import type { ReportExportTable } from '../../utils/report-export.js';
 import {
@@ -1060,10 +1061,10 @@ export const getReporteUtilidad = async (propietarioIdInput: unknown, input: unk
     getSemanaGroup(semana);
   }
 
-  for (const { viaje, fecha, semana } of viajes) {
+  for (const { viaje, semana } of viajes) {
     const utilidad = viajeUtilidad(viaje);
     const retornoGastos = retornoGastosViaje(viaje);
-    const domingoGastos = fecha.getUTCDay() === 0 ? retornoGastos : toMoney(0);
+    const domingoGastos = viajeConComisionDomingo(viaje) ? retornoGastos : toMoney(0);
     const amounts = {
       precio_fletes: viaje.precio_flete,
       total_facturado: viaje.precio_real_flete,
@@ -1296,10 +1297,10 @@ export const getReporteUtilidad = async (propietarioIdInput: unknown, input: unk
             ...viajes.filter(v => weekKey(v.semana.anio, v.semana.numero_semana) === key && v.viaje.conductor_id === transportista.conductor.id).map(v => v.viaje.vehiculo_id)
           ].some(id => !cierresPeriodo.some(c => c.anio === item.anio && c.numero_semana === item.numero_semana && c.vehiculo_id === id)),
           viajes: viajes.filter(v => weekKey(v.semana.anio, v.semana.numero_semana) === key && v.viaje.conductor_id === transportista.conductor.id)
-            .filter(v => v.viaje.retorno || v.fecha.getUTCDay() === 0)
+            .filter(v => v.viaje.retorno || viajeConComisionDomingo(v.viaje))
             .map(v => ({ id: v.viaje.id, fecha: v.fecha, placa: v.viaje.vehiculo.placa,
               ruta: `${rutaDeTarifa(v.viaje.tarifa_ruta).origen} - ${rutaDeTarifa(v.viaje.tarifa_ruta).destino}`,
-              retorno: v.viaje.retorno, domingo: v.fecha.getUTCDay() === 0, valor: retornoGastosViaje(v.viaje) })),
+              retorno: v.viaje.retorno, domingo: viajeConComisionDomingo(v.viaje), valor: retornoGastosViaje(v.viaje) })),
           totales: finalizeReporteUtilidadTotales(transportista.totales)
         }))
         .sort((left, right) => left.conductor.nombre.localeCompare(right.conductor.nombre));
